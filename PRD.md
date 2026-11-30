@@ -66,8 +66,10 @@ dengan deret nomor memberi kebebasan yang sama tanpa kehilangan fokus.
 ### 4.1 Aturan penilaian
 
 - **PG:** jawaban disimpan sebagai huruf `A`–`D`; cocok persis.
-- **Isian:** dibandingkan tanpa membedakan huruf besar/kecil dan spasi berlebih. Satu soal boleh
-  punya beberapa jawaban benar, dipisah `|` (contoh: `mencair|melebur`).
+- **Isian:** dibandingkan tanpa membedakan huruf besar/kecil, tanda baca di tepi, dan spasi
+  berlebih. Jawaban yang seluruhnya berupa bilangan dibandingkan menurut nilainya, jadi `12`,
+  `dua belas`, dan `1.000` (untuk seribu) dianggap sama. Satu soal boleh punya beberapa jawaban
+  benar, dipisah `|` (contoh: `mencair|melebur`).
 - **Skor:** jumlah jawaban benar dari total soal. Tidak ada pengurangan nilai.
 - **Soal kosong** (tidak dijawab) dihitung salah dan ditandai di review.
 

@@ -56,7 +56,34 @@ const short = createQuestion({
 assert.deepEqual(validateQuestion(short), [], 'isian needs no options');
 assert.equal(isCorrect(short, 'Melebur'), true, 'accepted alternatives match');
 assert.equal(isCorrect(short, '  mencair  '), true, 'surrounding spaces are ignored');
+assert.equal(isCorrect(short, 'Mencair.'), true, 'edge punctuation is ignored');
 assert.equal(isCorrect(short, 'menguap'), false);
 assert.equal(hasError(createQuestion({ ...short, answer: '' }), 'Kunci jawaban isian'), true);
+
+const written = createQuestion({
+  subject: 'Matematika',
+  grade: 1,
+  type: 'isian',
+  prompt: '10 + 2 = ...',
+  answer: '12',
+  explanation: 'Sepuluh ditambah dua sama dengan dua belas.',
+  active: true,
+});
+
+assert.equal(isCorrect(written, '12'), true);
+assert.equal(isCorrect(written, '012'), true, 'leading zeros mean the same number');
+assert.equal(isCorrect(written, 'dua belas'), true, 'number words match digits');
+assert.equal(isCorrect(written, 'DUA BELAS'), true);
+assert.equal(isCorrect(written, 'duabelas'), true, 'run-together number words match');
+assert.equal(isCorrect(written, '12,0'), true, 'equal value matches');
+assert.equal(isCorrect(createQuestion({ ...written, answer: 'dua belas' }), '12'), true);
+assert.equal(isCorrect(createQuestion({ ...written, answer: '1.000' }), 'seribu'), true);
+assert.equal(isCorrect(createQuestion({ ...written, answer: '12,5' }), '12.5'), true);
+assert.equal(isCorrect(createQuestion({ ...written, answer: '250' }), 'dua ratus lima puluh'), true);
+assert.equal(isCorrect(createQuestion({ ...written, answer: '125' }), 'seratus dua puluh lima'), true);
+assert.equal(isCorrect(createQuestion({ ...written, answer: '2500' }), 'dua ribu lima ratus'), true);
+assert.equal(isCorrect(written, 'sebelas'), false, 'different number is wrong');
+assert.equal(isCorrect(written, 'dua kaki'), false, 'words are not parsed inside a sentence');
+assert.equal(isCorrect(createQuestion({ ...written, answer: '2' }), 'dua kaki'), false);
 
 console.log('Question domain checks passed.');
