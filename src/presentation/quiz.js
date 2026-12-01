@@ -12,6 +12,7 @@ const $ = (id) => document.getElementById(id);
 let pool = [];      // active questions loaded once
 let session = null; // { questions, answers, index, filter }
 let result = null;  // { items, score, filter }
+let reviewFilter = 'all';
 
 const TYPE_LABELS = { pg: 'Pilihan ganda', isian: 'Isian' };
 
@@ -32,7 +33,7 @@ const filterValues = () => ({
 
 const selectedChapters = () =>
   [...$('filter-chapters').children]
-    .filter((button) => button.getAttribute('aria-pressed') === 'true')
+    .filter((button) => button.getAttribute('aria-pressed') === 'true' && button.dataset.chapter)
     .map((button) => button.dataset.chapter);
 
 const matches = (question, { subject, grade, chapters = [] }) =>
@@ -42,11 +43,20 @@ const matches = (question, { subject, grade, chapters = [] }) =>
 
 const matchingQuestions = () => pool.filter((question) => matches(question, filterValues()));
 
-function setStatus(message, tone = 'info') {
+function setStatus(message, tone = 'info', retry = null) {
   const status = $('status');
+  status.replaceChildren();
   status.textContent = message;
   status.dataset.tone = tone;
   status.hidden = !message;
+  if (!retry) return;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = 'Coba lagi';
+  button.addEventListener('click', retry);
+  status.append(button);
 }
 
 function showView(name) {
@@ -82,6 +92,19 @@ function fillChapters() {
   const container = $('filter-chapters');
   container.replaceChildren();
 
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'chapter';
+  all.textContent = 'Semua bab';
+  all.setAttribute('aria-pressed', String(previouslySelected.size === 0));
+  all.addEventListener('click', () => {
+    for (const button of container.children) {
+      button.setAttribute('aria-pressed', String(button === all));
+    }
+    updateAvailability();
+  });
+  container.append(all);
+
   for (const chapter of chapters) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -92,6 +115,10 @@ function fillChapters() {
     button.addEventListener('click', () => {
       const selected = button.getAttribute('aria-pressed') === 'true';
       button.setAttribute('aria-pressed', String(!selected));
+      const anyPicked = [...container.children].some(
+        (other) => other !== all && other.getAttribute('aria-pressed') === 'true'
+      );
+      all.setAttribute('aria-pressed', String(!anyPicked));
       updateAvailability();
     });
     container.append(button);
@@ -116,12 +143,12 @@ function updateAvailability() {
   }
 
   const { total, pg, isian } = countByType(matching);
-  const stock = `${total} soal tersedia (${pg} pilihan ganda, ${isian} isian)`;
+  const stock = `${total} soal tersedia · ${pg} pilihan ganda · ${isian} isian`;
 
   $('availability').textContent =
     requested < 1
       ? `${stock}. Isi jumlah soal minimal 1.`
-      : `${stock} — ${Math.min(requested, total)} akan dipakai`;
+      : `${stock}, ${Math.min(requested, total)} akan dipakai`;
   $('start').disabled = requested < 1;
 }
 
@@ -129,9 +156,13 @@ function syncAmountPresets() {
   const requested = requestedAmount();
 
   for (const button of $('amount-presets').children) {
+    if (!button.dataset.amount) continue;
     button.setAttribute('aria-pressed', String(Number(button.dataset.amount) === requested));
   }
 
+  const custom = ![5, 10, 20].includes(requested);
+  $('amount-other').setAttribute('aria-pressed', String(custom));
+  $('amount-row').classList.toggle('custom', custom);
   updateAvailability();
 }
 
@@ -205,7 +236,7 @@ function renderProgress() {
   const remaining = total - answered;
 
   $('progress-fill').style.width = `${(answered / total) * 100}%`;
-  $('finish').textContent = remaining ? `Selesai · ${remaining} belum dijawab` : 'Selesai';
+  $('finish').textContent = remaining ? `Selesai · ${remaining} belum` : 'Selesai';
 }
 
 function renderQuestion() {
@@ -247,6 +278,8 @@ function renderQuestion() {
 function renderOptions(question) {
   const wrapper = document.createElement('div');
   wrapper.className = 'options';
+  wrapper.setAttribute('role', 'radiogroup');
+  wrapper.setAttribute('aria-label', 'Pilihan jawaban');
   const selected = session.answers[session.index];
 
   for (const { letter, text } of optionsOf(question)) {
@@ -254,7 +287,8 @@ function renderOptions(question) {
     button.type = 'button';
     button.className = selected === letter ? 'option selected' : 'option';
     button.dataset.letter = letter;
-    button.setAttribute('aria-pressed', String(selected === letter));
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(selected === letter));
 
     const badge = document.createElement('span');
     badge.className = 'letter';
@@ -264,21 +298,39 @@ function renderOptions(question) {
     label.textContent = text;
 
     button.append(badge, label);
-    button.addEventListener('click', () => {
-      session.answers[session.index] = letter;
-      for (const option of wrapper.children) {
-        const active = option.dataset.letter === letter;
-        option.classList.toggle('selected', active);
-        option.setAttribute('aria-pressed', String(active));
-      }
-      renderStrip();
-      renderProgress();
-    });
+    button.addEventListener('click', () => selectOption(wrapper, letter));
 
     wrapper.append(button);
   }
 
+  wrapper.addEventListener('keydown', (event) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+
+    const buttons = [...wrapper.children];
+    const current = buttons.indexOf(document.activeElement);
+    if (current < 0) return;
+
+    event.preventDefault();
+    const next = buttons[(current + step + buttons.length) % buttons.length];
+    next.focus();
+    selectOption(wrapper, next.dataset.letter);
+  });
+
   return wrapper;
+}
+
+function selectOption(wrapper, letter) {
+  session.answers[session.index] = letter;
+
+  for (const option of wrapper.children) {
+    const active = option.dataset.letter === letter;
+    option.classList.toggle('selected', active);
+    option.setAttribute('aria-checked', String(active));
+  }
+
+  renderStrip();
+  renderProgress();
 }
 
 function renderAnswerField() {
@@ -328,6 +380,7 @@ function finish() {
   const score = items.filter((item) => item.correct).length;
 
   result = { items, score, filter: session.filter };
+  reviewFilter = 'all';
 
   saveSession({
     at: new Date().toISOString(),
@@ -351,49 +404,54 @@ function renderResult() {
   const card = $('result-card');
   card.replaceChildren();
 
-  const eyebrow = document.createElement('p');
-  eyebrow.className = 'muted';
-  eyebrow.textContent = 'Selesai';
+  card.append(renderScore(), renderResultActions(), renderReview());
+}
+
+function renderScore() {
+  const block = document.createElement('div');
+  block.className = 'score-block';
 
   const score = document.createElement('p');
   score.className = 'score';
   score.append(String(result.score));
 
   const total = document.createElement('span');
-  total.textContent = `/${result.items.length}`;
+  total.textContent = `dari ${result.items.length} soal`;
   score.append(total);
 
   const note = document.createElement('p');
   note.className = 'muted';
   note.textContent = scoreNote(result.score, result.items.length);
 
-  card.append(eyebrow, score, note, renderResultActions(), renderReview());
+  block.append(score, note);
+  return block;
 }
 
 function renderResultActions() {
   const actions = document.createElement('div');
-  actions.className = 'row';
-
-  const repeat = document.createElement('button');
-  repeat.type = 'button';
-  repeat.className = 'primary';
-  repeat.textContent = 'Ulangi semua';
-  repeat.addEventListener('click', () =>
-    startSession(groupByType(shuffle(result.items.map((item) => item.question))), result.filter)
-  );
-  actions.append(repeat);
+  actions.className = 'row result-actions';
 
   const wrong = result.items.filter((item) => !item.correct);
+
   if (wrong.length) {
     const repeatWrong = document.createElement('button');
     repeatWrong.type = 'button';
-    repeatWrong.className = 'secondary';
+    repeatWrong.className = 'primary';
     repeatWrong.textContent = 'Ulangi yang salah';
     repeatWrong.addEventListener('click', () =>
       startSession(groupByType(shuffle(wrong.map((item) => item.question))), result.filter)
     );
     actions.append(repeatWrong);
   }
+
+  const repeat = document.createElement('button');
+  repeat.type = 'button';
+  repeat.className = wrong.length ? 'secondary' : 'primary';
+  repeat.textContent = 'Ulangi semua';
+  repeat.addEventListener('click', () =>
+    startSession(groupByType(shuffle(result.items.map((item) => item.question))), result.filter)
+  );
+  actions.append(repeat);
 
   const change = document.createElement('button');
   change.type = 'button';
@@ -412,14 +470,50 @@ function renderResultActions() {
 
 function renderReview() {
   const wrapper = document.createElement('div');
+
+  const head = document.createElement('div');
+  head.className = 'review-head-row';
+
   const heading = document.createElement('h2');
   heading.textContent = 'Pembahasan';
+
+  const filters = document.createElement('div');
+  filters.className = 'review-filter';
+
+  const counts = {
+    all: result.items.length,
+    wrong: result.items.filter((item) => !item.correct).length,
+  };
+
+  for (const [key, label] of [
+    ['all', `Semua (${counts.all})`],
+    ['wrong', `Salah (${counts.wrong})`],
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(reviewFilter === key));
+    button.addEventListener('click', () => {
+      reviewFilter = key;
+      renderResult();
+      $('result-card').querySelector('.chip[aria-pressed="true"]')?.focus();
+    });
+    filters.append(button);
+  }
+
+  head.append(heading, filters);
+  wrapper.append(head);
 
   const list = document.createElement('ol');
   list.className = 'review';
 
-  result.items.forEach((item, index) => list.append(renderReviewItem(item, index)));
-  wrapper.append(heading, list);
+  result.items.forEach((item, index) => {
+    if (reviewFilter === 'wrong' && item.correct) return;
+    list.append(renderReviewItem(item, index));
+  });
+
+  wrapper.append(list);
   return wrapper;
 }
 
@@ -473,12 +567,15 @@ function renderReviewItem({ question, response, correct }, index) {
 function reviewLine(label, value) {
   const line = document.createElement('p');
   line.className = 'review-line';
-  line.append(`${label}: `);
+
+  const name = document.createElement('span');
+  name.className = 'review-label';
+  name.textContent = label;
 
   const strong = document.createElement('strong');
   strong.textContent = value;
-  line.append(strong);
 
+  line.append(name, strong);
   return line;
 }
 
@@ -522,7 +619,7 @@ function renderHistory() {
     const label = [entry.subject || 'Semua mapel', entry.grade ? `Kelas ${entry.grade}` : null, chapterLabel]
       .filter(Boolean)
       .join(' · ');
-    item.textContent = `${label} — ${entry.score}/${entry.total} · ${shortDate(entry.at)}`;
+    item.textContent = `${label} · ${entry.score}/${entry.total} · ${shortDate(entry.at)}`;
     list.append(item);
   }
 }
@@ -547,14 +644,21 @@ $('amount-presets').addEventListener('click', (event) => {
   syncAmountPresets();
 });
 
+$('amount-other').addEventListener('click', () => {
+  $('amount').value = '';
+  $('amount').focus();
+  syncAmountPresets();
+});
+
 $('start').addEventListener('click', start);
 $('prev').addEventListener('click', () => goTo(session.index - 1));
 $('next').addEventListener('click', () => goTo(session.index + 1));
 $('finish').addEventListener('click', finish);
 $('exit').addEventListener('click', exitSession);
 
-(async function boot() {
+async function boot() {
   if (SUPABASE_URL.includes('YOUR-PROJECT')) {
+    $('loading').hidden = true;
     setStatus('Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di src/config.js dulu.', 'error');
     return;
   }
@@ -567,8 +671,12 @@ $('exit').addEventListener('click', exitSession);
     fillFilters();
     syncAmountPresets();
     renderHistory();
+    $('loading').hidden = true;
     showView('start');
   } catch (error) {
-    setStatus(error.message, 'error');
+    $('loading').hidden = true;
+    setStatus(error.message, 'error', boot);
   }
-})();
+}
+
+boot();

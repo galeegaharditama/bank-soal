@@ -13,11 +13,20 @@ const $ = (id) => document.getElementById(id);
 let subjects = [];
 let chapters = [];
 
-function setStatus(message, tone = 'info') {
+function setStatus(message, tone = 'info', retry = null) {
   const status = $('status');
+  status.replaceChildren();
   status.textContent = message;
   status.dataset.tone = tone;
   status.hidden = !message;
+  if (!retry) return;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = 'Coba lagi';
+  button.addEventListener('click', retry);
+  status.append(button);
 }
 
 /** Turn Postgres unique violations into something a teacher can act on. */
@@ -28,6 +37,7 @@ function listItem(name, onRename, onDelete, context) {
   const item = document.createElement('li');
 
   const text = document.createElement('span');
+  text.className = 'item-name';
   text.textContent = name;
 
   const actions = document.createElement('span');
@@ -38,7 +48,7 @@ function listItem(name, onRename, onDelete, context) {
   rename.className = 'ghost';
   rename.textContent = 'Ganti nama';
   rename.setAttribute('aria-label', `Ganti nama ${context}: ${name}`);
-  rename.addEventListener('click', onRename);
+  rename.addEventListener('click', () => startRename());
 
   const remove = document.createElement('button');
   remove.type = 'button';
@@ -48,6 +58,42 @@ function listItem(name, onRename, onDelete, context) {
   remove.addEventListener('click', onDelete);
 
   actions.append(rename, remove);
+
+  // Rename in place: Enter saves, Escape puts the name back.
+  function startRename() {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'inline-rename';
+    input.value = name;
+    input.maxLength = 60;
+    input.setAttribute('aria-label', `Nama ${context} baru`);
+
+    item.replaceChildren(input);
+    input.focus();
+    input.select();
+
+    let closed = false;
+    const cancel = () => {
+      if (closed) return;
+      closed = true;
+      item.replaceChildren(text, actions);
+    };
+
+    input.addEventListener('blur', cancel);
+    input.addEventListener('keydown', async (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cancel();
+        return;
+      }
+      if (event.key !== 'Enter' || closed) return;
+
+      event.preventDefault();
+      closed = true;
+      if (!(await onRename(input.value))) cancel();
+    });
+  }
+
   item.append(text, actions);
   return item;
 }
@@ -76,7 +122,7 @@ function renderSubjects() {
     list.append(
       listItem(
         subject.name,
-        () => renameSubject(subject),
+        (name) => renameSubject(subject, name),
         () => deleteSubject(subject),
         'mapel'
       )
@@ -117,7 +163,7 @@ function renderChapters() {
     list.append(
       listItem(
         chapter.name,
-        () => renameChapter(chapter),
+        (name) => renameChapter(chapter, name),
         () => deleteChapter(chapter),
         'bab'
       )
@@ -138,6 +184,7 @@ async function loadAll() {
   renderFilters();
   await loadChapters();
   renderSubjects();
+  $('loading').hidden = true;
 }
 
 async function loadChapters() {
@@ -151,32 +198,33 @@ async function loadChapters() {
 function showLogin() {
   $('login-view').hidden = false;
   $('app-view').hidden = true;
+  $('topbar-nav').hidden = true;
   $('sign-out').hidden = true;
 }
 
 async function showApp() {
   $('login-view').hidden = true;
   $('app-view').hidden = false;
+  $('topbar-nav').hidden = false;
   $('sign-out').hidden = false;
   await loadAll();
 }
 
-async function renameSubject(subject) {
-  const input = prompt(`Nama mapel "${subject.name}"`, subject.name);
-  if (input === null) return;
-
-  const errors = validateName(input, 'Nama mapel');
+async function renameSubject(subject, name) {
+  const errors = validateName(name, 'Nama mapel');
   if (errors.length) {
     setStatus(errors.join(' '), 'error');
-    return;
+    return false;
   }
 
   try {
-    await taxonomy.renameSubject(subject.id, input);
+    await taxonomy.renameSubject(subject.id, name);
     await loadAll();
     setStatus('Mapel diperbarui. Nama soal ikut berubah.', 'success');
+    return true;
   } catch (error) {
     setStatus(friendly(error), 'error');
+    return false;
   }
 }
 
@@ -198,22 +246,21 @@ async function deleteSubject(subject) {
   }
 }
 
-async function renameChapter(chapter) {
-  const input = prompt(`Nama bab "${chapter.name}"`, chapter.name);
-  if (input === null) return;
-
-  const errors = validateName(input, 'Nama bab');
+async function renameChapter(chapter, name) {
+  const errors = validateName(name, 'Nama bab');
   if (errors.length) {
     setStatus(errors.join(' '), 'error');
-    return;
+    return false;
   }
 
   try {
-    await taxonomy.renameChapter(chapter.id, input);
+    await taxonomy.renameChapter(chapter.id, name);
     await loadChapters();
     setStatus('Bab diperbarui. Nama soal ikut berubah.', 'success');
+    return true;
   } catch (error) {
     setStatus(friendly(error), 'error');
+    return false;
   }
 }
 
@@ -305,13 +352,24 @@ $('sign-out').addEventListener('click', async () => {
   showLogin();
 });
 
-(async function boot() {
+async function boot() {
   if (SUPABASE_URL.includes('YOUR-PROJECT')) {
+    $('loading').hidden = true;
     setStatus('Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di src/config.js dulu.', 'error');
     return;
   }
 
-  const user = await currentUser().catch(() => null);
-  if (user) await showApp();
-  else showLogin();
-})();
+  try {
+    const user = await currentUser().catch(() => null);
+    if (user) await showApp();
+    else {
+      $('loading').hidden = true;
+      showLogin();
+    }
+  } catch (error) {
+    $('loading').hidden = true;
+    setStatus(error.message, 'error', boot);
+  }
+}
+
+boot();

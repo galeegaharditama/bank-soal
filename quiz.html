@@ -4,18 +4,24 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Bank Soal · Latihan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="src/presentation/style.css" />
 </head>
-<body>
+<body class="student">
   <header class="topbar">
-    <h1>Bank Soal</h1>
-    <div class="topbar-meta">
+    <div class="topbar-inner">
+      <span class="brand">Bank Soal<small>Latihan</small></span>
       <span id="data-version" class="muted"></span>
     </div>
   </header>
 
   <main>
+    <p id="loading" class="hint">Memuat soal…</p>
+
     <section id="start-view" hidden>
+      <h1>Latihan soal</h1>
       <div class="card">
         <label>Mata pelajaran <select id="filter-subject"></select></label>
         <label>Kelas <select id="filter-grade"></select></label>
@@ -27,19 +33,20 @@
         </div>
 
         <div class="amount">
-          <label for="amount">Jumlah soal</label>
-          <div class="amount-row">
-            <input id="amount" type="number" min="1" step="1" inputmode="numeric" value="10" />
+          <span class="field-label" id="amount-label">Jumlah soal</span>
+          <div class="amount-row" id="amount-row" role="group" aria-labelledby="amount-label">
             <div class="segmented" id="amount-presets">
               <button type="button" data-amount="5" aria-pressed="false">5</button>
               <button type="button" data-amount="10" aria-pressed="true">10</button>
               <button type="button" data-amount="20" aria-pressed="false">20</button>
+              <button type="button" id="amount-other" aria-pressed="false">Lainnya</button>
             </div>
+            <input id="amount" type="number" min="1" step="1" inputmode="numeric" value="10" placeholder="Jumlah soal" aria-label="Jumlah soal lain" />
           </div>
         </div>
 
         <button id="start" class="primary big block" type="button">Mulai</button>
-        <p id="availability" class="muted"></p>
+        <p id="availability" class="hint"></p>
       </div>
 
       <div class="card" id="history-section" hidden>
@@ -49,7 +56,7 @@
     </section>
 
     <section id="session-view" hidden>
-      <div class="row between">
+      <div class="row between session-head">
         <span id="session-progress" class="muted"></span>
         <button id="exit" class="link" type="button">Keluar</button>
       </div>
@@ -59,12 +66,11 @@
 
       <article class="card" id="question-card"></article>
 
-      <div class="row nav">
+      <div class="session-actions">
         <button id="prev" class="secondary big" type="button">‹ Kembali</button>
-        <button id="next" class="secondary big" type="button">Lanjut ›</button>
+        <button id="finish" class="link" type="button">Selesai</button>
+        <button id="next" class="primary big" type="button">Lanjut ›</button>
       </div>
-
-      <button id="finish" class="primary big block" type="button">Selesai</button>
     </section>
 
     <section id="result-view" hidden>

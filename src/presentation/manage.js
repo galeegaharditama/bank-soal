@@ -30,11 +30,20 @@ let pendingImport = [];
 
 /* ---------- page status & toast ---------- */
 
-function setStatus(message, tone = 'info') {
+function setStatus(message, tone = 'info', retry = null) {
   const status = $('status');
+  status.replaceChildren();
   status.textContent = message;
   status.dataset.tone = tone;
   status.hidden = !message;
+  if (!retry) return;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.textContent = 'Coba lagi';
+  button.addEventListener('click', retry);
+  status.append(button);
 }
 
 function showToast(message, action = null) {
@@ -70,14 +79,16 @@ function showLogin() {
   if (dialog.open) dialog.close();
   $('login-view').hidden = false;
   $('app-view').hidden = true;
+  $('topbar-nav').hidden = true;
   $('sign-out').hidden = true;
 }
 
 async function showApp() {
   $('login-view').hidden = true;
   $('app-view').hidden = false;
+  $('topbar-nav').hidden = false;
   $('sign-out').hidden = false;
-  await refresh();
+  await refresh({ skeleton: true });
 }
 
 /* ---------- filters & list ---------- */
@@ -125,14 +136,6 @@ function applyFilters() {
   selectedIds = new Set([...selectedIds].filter((id) => visibleIds.has(id)));
 
   renderRows();
-}
-
-function cell(text, className) {
-  const node = document.createElement('div');
-  node.className = className;
-  node.textContent = text;
-  node.title = text;
-  return node;
 }
 
 function ghostButton(label, onClick, variant = '') {
@@ -183,8 +186,38 @@ function buildRow(question) {
   });
   check.append(box);
 
+  const main = document.createElement('div');
+  main.className = 'cell-main';
+
+  const prompt = document.createElement('div');
+  prompt.className = 'cell-soal';
+  prompt.textContent = question.prompt || '—';
+
+  const meta = document.createElement('div');
+  meta.className = 'cell-meta';
+  meta.textContent = [
+    question.subject,
+    question.grade ? `Kelas ${question.grade}` : null,
+    question.chapter,
+    TYPE_LABELS[question.type],
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  main.append(prompt, meta);
+
   const actions = document.createElement('div');
   actions.className = 'cell-actions';
+
+  const menu = document.createElement('details');
+  menu.className = 'menu';
+
+  const summary = document.createElement('summary');
+  summary.textContent = '···';
+  summary.setAttribute('aria-label', `Aksi untuk soal: ${question.prompt ?? ''}`);
+
+  const panel = document.createElement('div');
+  panel.className = 'menu-panel';
 
   const editButton = ghostButton('Edit', () => openEditor(question, 'edit'));
   editButton.setAttribute('aria-label', `Edit soal: ${question.prompt ?? ''}`);
@@ -195,21 +228,18 @@ function buildRow(question) {
   const deleteButton = ghostButton('Hapus', () => deleteQuestions([question]), 'danger');
   deleteButton.setAttribute('aria-label', `Hapus soal: ${question.prompt ?? ''}`);
 
-  actions.append(editButton, duplicateButton, deleteButton);
+  panel.append(editButton, duplicateButton, deleteButton);
+  panel.addEventListener('click', (event) => {
+    if (event.target.closest('button')) menu.open = false;
+  });
 
-  row.append(
-    check,
-    cell(question.subject || '—', 'cell-mapel'),
-    cell(question.grade ? `Kelas ${question.grade}` : '—', 'cell-kelas'),
-    cell(question.chapter || '—', 'cell-bab'),
-    cell(TYPE_LABELS[question.type] ?? '—', 'cell-tipe'),
-    cell(question.prompt || '—', 'cell-soal'),
-    statusCell(question),
-    actions
-  );
+  menu.append(summary, panel);
+  actions.append(menu);
+
+  row.append(check, main, statusCell(question), actions);
 
   row.addEventListener('click', (event) => {
-    if (event.target.closest('button, input, label, a')) return;
+    if (event.target.closest('button, input, label, a, summary, .menu-panel')) return;
     openEditor(question, 'edit');
   });
 
@@ -238,21 +268,44 @@ function renderRows() {
 
   syncSelectionUi();
 
-  const empty = $('empty-state');
-  empty.hidden = visibleQuestions.length > 0;
-  empty.textContent = allQuestions.length
+  const filtering = allQuestions.length > 0;
+  $('empty-state').hidden = visibleQuestions.length > 0;
+  $('empty-text').textContent = filtering
     ? 'Tidak ada soal yang cocok. Hapus filter atau kata kunci.'
-    : 'Belum ada soal. Tambah soal atau impor CSV.';
+    : 'Belum ada soal.';
+  $('empty-add').hidden = filtering;
+  $('empty-import').hidden = filtering;
+  $('empty-clear').hidden = !filtering;
 }
 
-async function refresh() {
+function renderSkeleton() {
+  const list = $('question-list');
+  list.replaceChildren();
+  list.setAttribute('aria-busy', 'true');
+
+  for (let i = 0; i < 4; i++) {
+    const row = document.createElement('div');
+    row.className = 'skeleton-row';
+    row.append(document.createElement('i'), document.createElement('i'));
+    list.append(row);
+  }
+
+  $('count').textContent = 'Memuat soal…';
+  $('empty-state').hidden = true;
+}
+
+async function refresh({ skeleton = false } = {}) {
+  if (skeleton) renderSkeleton();
+
   try {
     [allQuestions, subjects] = await Promise.all([repository.list(), taxonomy.listSubjects()]);
     chapters = await taxonomy.listChapters();
     renderFilters();
     applyFilters();
   } catch (error) {
-    setStatus(error.message, 'error');
+    setStatus(error.message, 'error', () => refresh({ skeleton: true }));
+  } finally {
+    $('question-list').removeAttribute('aria-busy');
   }
 }
 
@@ -471,6 +524,21 @@ $('search').addEventListener('input', applyFilters);
 $('subject-filter').addEventListener('change', applyFilters);
 $('grade-filter').addEventListener('change', applyFilters);
 
+$('import-toggle').addEventListener('click', () => {
+  $('import-card').open = true;
+  $('import-card').scrollIntoView({ block: 'nearest' });
+  $('import-file').focus();
+});
+
+$('empty-add').addEventListener('click', () => openEditor());
+$('empty-import').addEventListener('click', () => $('import-toggle').click());
+$('empty-clear').addEventListener('click', () => {
+  $('search').value = '';
+  $('subject-filter').value = '';
+  $('grade-filter').value = '';
+  applyFilters();
+});
+
 $('select-all').addEventListener('change', (event) => {
   selectedIds = event.target.checked ? new Set(visibleQuestions.map((question) => question.id)) : new Set();
   renderRows();
@@ -662,7 +730,7 @@ $('import-save').addEventListener('click', async () => {
   }
 });
 
-(async function boot() {
+async function boot() {
   if (SUPABASE_URL.includes('YOUR-PROJECT')) {
     setStatus('Isi SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY di src/config.js dulu.', 'error');
     return;
@@ -671,4 +739,6 @@ $('import-save').addEventListener('click', async () => {
   const user = await currentUser().catch(() => null);
   if (user) await showApp();
   else showLogin();
-})();
+}
+
+boot();
