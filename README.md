@@ -15,7 +15,8 @@ one free flow (skip, back, number strip), corrections only at the end, 5/10/20 q
 3. Authentication → Users → **Add user** (email + password, confirm it). This is the editor login.
    Then Authentication → **Sign In / Providers** → Email → disable *Allow new users to sign up*.
 4. Settings → **API Keys** (the old "Settings → API" page is gone). Copy **Project URL** from the top
-   of that page and the **publishable key** (`sb_publishable_…`) into `src/config.js`.
+   of that page and the **publishable key** (`sb_publishable_…`) into
+   `src/data/remote/util/provider/supabase/config.js`.
    The secret key (`sb_secret_…`) never goes in this file — it bypasses row level security.
 5. Serve the folder: `npm run serve` → http://localhost:5173.
    ES modules do not load from `file://`, so opening the HTML by double-click will not work.
@@ -29,9 +30,10 @@ one free flow (skip, back, number strip), corrections only at the end, 5/10/20 q
 
 The editor, the quiz and the CSV import speak Indonesian (`mapel, kelas, bab, tipe, soal, gambar,
 opsi_a…d, jawaban, pembahasan, aktif`); the tables keep English column names and store ids instead of
-copying names around. `src/data/SupabaseQuestionRepository.js` and `src/data/csv.js` translate.
+copying names around. The Supabase provider under `src/data/remote/util/provider/supabase/`
+and `src/data/csv/QuestionCsv.js` translate.
 
-Rules from PRD 6, enforced in `src/domain/Question.js`:
+Rules from PRD 6, enforced in `src/domain/model/question/Question.js`:
 
 - `mapel` must exist (chosen from the list), `bab` is optional.
 - `kelas` is 1–6, `tipe` is `pg` or `isian`.
@@ -71,7 +73,7 @@ Rename once and every question follows, because questions point at ids.
    dipakai`). Empty filter → message instead of an empty screen.
 2. Multiple choice comes first, then written answers. 75% of the count (rounded) is taken from `pg`,
    the rest from `isian`; when one type runs out the other fills the gap, so 20 questions on a balanced
-   bank is 15 `pg` + 5 `isian`. The share lives in `PG_SHARE` (`src/domain/selection.js`).
+   bank is 15 `pg` + 5 `isian`. The share lives in `PG_SHARE` (`src/domain/model/question/Selection.js`).
 3. One question per card. **Lanjut** without answering skips it, **Kembali** returns, the number strip
    jumps anywhere, and answers can change until **Selesai**. No right/wrong mark or explanation yet.
 4. **Selesai** with open questions asks for confirmation and names the count.
@@ -118,16 +120,37 @@ the migrations. `gambar` holds the storage path, not a full URL.
 ## Structure
 
 ```
-src/domain     entities and rules (no I/O, no DOM)
-src/data       Supabase repositories (questions, mapel/bab), CSV import, auth, storage, local history
-src/presentation  pages, DOM helpers, styles
+src/domain/model          entities and rules (no I/O, no DOM)
+src/domain/repository     repository contracts (I*Repository)
+src/data/datasource       data source contracts (IRemote*DataSource, ILocal*DataSource)
+src/data/gateway          IRemoteTableGateway: the only contract a provider implements for CRUD
+src/data/remote           remote data sources, response shapes, mappers' input, provider folder
+src/data/local            localStorage data sources
+src/data/mapper           response <-> domain entity
+src/data/repository       repository implementations
+src/data/csv              CSV parse/export/template
+src/data/container.js     composition root: the only place that picks a provider
+src/features/shared       DOM helpers, status/toast/download, auth view
+src/features/manage       editor page (list, editor dialog, CSV panel)
+src/features/quiz         student page (start, session, result, history)
+src/features/taxonomy     mapel & bab page
 ```
 
-Three layers, no build step, no framework, no dependency to install.
+Dependencies point inward: `features` -> `domain` contracts, and only
+`src/data/container.js` knows which provider is installed. To change backend, add a folder
+under `src/data/remote/util/provider/` implementing the gateways, then change one import in
+`container.js`. Domain, mappers, repositories, and features stay untouched.
+
+Tech stack, layer rules, data flow, and the provider swap guide are in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+No build step, no framework, no dependency to install.
 
 ## Checks
 
-`npm run check` runs the domain assertions (validation and answer matching).
+`npm run check` runs every `*.test.mjs` under `src`: domain rules, answer matching, taxonomy
+planning, CSV round-trip, mapper, and the interface contract tests (a repository or data source
+that misses a method fails).
 
 ## Publish (GitHub Pages, free)
 
@@ -146,12 +169,13 @@ the repository holds code only — the questions stay in Supabase.
 4. After a minute: `https://<your-username>.github.io/<repo>/` and `/quiz.html`.
    Every path in the app is relative, so the subfolder URL works without changes.
 
-### About the key in `config.js`
+### About the key in the provider config
 
-`config.js` is downloaded by the browser, so its content is public. The publishable key is
-meant to be public; the guard is the row level security in `schema.sql` (anyone may read,
-only a signed-in editor may write). Wrapping it in an env variable would not hide it either:
-a static site has no server, and a build step would only inline the value into the same JS.
+`src/data/remote/util/provider/supabase/config.js` is downloaded by the browser, so its content
+is public. The publishable key is meant to be public; the guard is the row level security in
+`schema.sql` (anyone may read, only a signed-in editor may write). Wrapping it in an env variable
+would not hide it either: a static site has no server, and a build step would only inline the
+value into the same JS.
 
 ## Not in this version
 

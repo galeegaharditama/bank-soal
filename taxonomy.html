@@ -6,10 +6,10 @@
   <title>Bank Soal · Mapel & Bab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="src/presentation/style.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="src/features/shared/style.css" />
 </head>
-<body>
+<body class="admin">
   <header class="topbar">
     <div class="topbar-inner">
       <span class="brand">Bank Soal<small>Kelola</small></span>
@@ -22,11 +22,13 @@
     </div>
   </header>
 
-  <main>
+  <main class="taxonomy-page">
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+
     <section id="login-view" hidden>
       <form id="login-form" class="card narrow">
         <h1>Masuk</h1>
-        <p class="muted">Masuk dengan akun sekolah yang sama dengan halaman Soal.</p>
+        <p class="login-lead">Masuk dengan akun sekolah untuk mengubah soal.</p>
         <div class="field">
           <label for="login-email">Email</label>
           <input id="login-email" type="email" autocomplete="username" required />
@@ -35,39 +37,68 @@
           <label for="login-password">Kata sandi</label>
           <input id="login-password" type="password" autocomplete="current-password" required />
         </div>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
         <button type="submit" class="primary block">Masuk</button>
       </form>
     </section>
 
     <section id="app-view" hidden>
-      <h1>Mapel &amp; Bab</h1>
-      <p id="loading" class="hint">Memuat…</p>
-      <p id="status" class="status" role="status" aria-live="polite" hidden></p>
-
-      <section class="card">
-        <h2>Mapel</h2>
-        <form id="subject-form" class="inline-form">
-          <input id="subject-name" placeholder="Nama mapel baru" aria-label="Nama mapel baru" maxlength="60" />
-          <button type="submit" class="primary">Tambah mapel</button>
-        </form>
-        <ul id="subject-list" class="taxonomy-list"></ul>
-      </section>
-
-      <section class="card">
-        <h2>Bab</h2>
-        <div class="row filters">
-          <select id="filter-subject" aria-label="Mapel"></select>
-          <select id="filter-grade" aria-label="Kelas"></select>
+      <header class="page-head">
+        <div class="page-title">
+          <h1>Mapel &amp; Bab</h1>
         </div>
-        <form id="chapter-form" class="inline-form">
-          <input id="chapter-name" placeholder="Nama bab baru" aria-label="Nama bab baru" maxlength="60" />
-          <button type="submit" class="primary">Tambah bab</button>
-        </form>
-        <ul id="chapter-list" class="taxonomy-list"></ul>
-      </section>
+      </header>
+
+      <div id="loading" class="taxonomy-loading" role="status" aria-live="polite">
+        <span class="sr-only">Memuat mapel dan bab...</span>
+        <div class="skeleton-row" aria-hidden="true"><i></i><i></i></div>
+        <div class="skeleton-row" aria-hidden="true"><i></i><i></i></div>
+        <div class="skeleton-row" aria-hidden="true"><i></i><i></i></div>
+      </div>
+
+      <div id="taxonomy-content" class="taxonomy-grid" hidden>
+        <section class="card taxonomy-card" aria-labelledby="subject-heading">
+          <div class="card-head">
+            <h2 id="subject-heading">Mapel</h2>
+            <span id="subject-count" class="card-count"></span>
+          </div>
+          <form id="subject-form" class="inline-form">
+            <label class="sr-only" for="subject-name">Nama mapel baru</label>
+            <input id="subject-name" placeholder="Nama mapel" maxlength="60" />
+            <button type="submit" class="primary" data-icon="plus" aria-label="Tambah mapel">Tambah</button>
+          </form>
+          <p id="subject-error" class="form-error" role="alert" hidden></p>
+          <ul id="subject-list" class="taxonomy-list"></ul>
+        </section>
+
+        <section class="card taxonomy-card" aria-labelledby="chapter-heading">
+          <div class="card-head">
+            <h2 id="chapter-heading">Bab</h2>
+            <span id="chapter-count" class="card-count"></span>
+          </div>
+          <div class="taxonomy-filters">
+            <div class="field">
+              <label for="filter-subject">Mapel</label>
+              <select id="filter-subject"></select>
+            </div>
+            <div class="field">
+              <label for="filter-grade">Kelas</label>
+              <select id="filter-grade"></select>
+            </div>
+          </div>
+          <form id="chapter-form" class="inline-form">
+            <label class="sr-only" for="chapter-name">Nama bab baru</label>
+            <input id="chapter-name" placeholder="Nama bab" maxlength="60" />
+            <button type="submit" class="primary" data-icon="plus" aria-label="Tambah bab">Tambah</button>
+          </form>
+          <p id="chapter-error" class="form-error" role="alert" hidden></p>
+          <ul id="chapter-list" class="taxonomy-list"></ul>
+        </section>
+      </div>
     </section>
   </main>
 
-  <script type="module" src="src/presentation/taxonomy.js"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="src/features/taxonomy/index.js"></script>
 </body>
 </html>

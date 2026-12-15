@@ -6,10 +6,10 @@
   <title>Bank Soal · Kelola</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="src/presentation/style.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="src/features/shared/style.css" />
 </head>
-<body>
+<body class="admin">
   <header class="topbar">
     <div class="topbar-inner">
       <span class="brand">Bank Soal<small>Kelola</small></span>
@@ -28,7 +28,7 @@
     <section id="login-view" hidden>
       <form id="login-form" class="card narrow">
         <h1>Masuk</h1>
-        <p class="muted">Masuk dengan akun sekolah untuk mengubah soal.</p>
+        <p class="login-lead">Masuk dengan akun sekolah untuk mengubah soal.</p>
         <div class="field">
           <label for="login-email">Email</label>
           <input id="login-email" type="email" autocomplete="username" required />
@@ -37,42 +37,31 @@
           <label for="login-password">Kata sandi</label>
           <input id="login-password" type="password" autocomplete="current-password" required />
         </div>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
         <button type="submit" class="primary block">Masuk</button>
       </form>
     </section>
 
     <section id="app-view" hidden>
-      <div class="page-head">
-        <h1>Koleksi soal</h1>
-        <span id="count" class="muted"></span>
-      </div>
-      <div class="toolbar">
-        <input id="search" type="search" placeholder="Cari soal…" aria-label="Cari soal" />
+      <header class="page-head">
+        <div class="page-title">
+          <h1>Koleksi soal</h1>
+          <span id="count" class="page-count"></span>
+        </div>
+        <div class="page-actions">
+          <button type="button" id="import-toggle" class="secondary" data-icon="upload">Impor CSV</button>
+          <button type="button" id="export-csv" class="secondary" data-icon="download" title="Ekspor semua soal yang sedang tampil">Ekspor</button>
+          <button type="button" id="new-question" class="primary" data-icon="plus">Tambah soal</button>
+        </div>
+      </header>
+
+      <div class="toolbar" role="search" aria-label="Cari dan filter soal">
+        <div class="search-box" data-icon="search">
+          <input id="search" type="search" placeholder="Cari soal" aria-label="Cari soal" />
+        </div>
         <select id="subject-filter" aria-label="Filter mapel"></select>
         <select id="grade-filter" aria-label="Filter kelas"></select>
-        <button type="button" id="import-toggle" class="secondary">Impor CSV</button>
-        <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal yang sedang tampil">Ekspor</button>
-        <button type="button" id="new-question" class="primary">Tambah soal</button>
       </div>
-
-      <details class="card import-card" id="import-card">
-        <summary>Impor CSV</summary>
-        <div class="import-body">
-          <p class="muted">
-            Kolom: <code>mapel, kelas, bab, tipe, soal, gambar, opsi_a, opsi_b, opsi_c, opsi_d, jawaban,
-            pembahasan, aktif</code>. Pemisah koma atau titik koma. Baris yang melanggar aturan PRD
-            ditolak dan disebut nomornya; tidak ada yang ditulis sebelum kamu menekan Impor.
-          </p>
-          <label for="import-file">File CSV</label>
-          <input id="import-file" type="file" accept=".csv,text/csv" />
-          <div class="row">
-            <button type="button" id="import-template" class="secondary">Unduh template</button>
-            <button type="button" id="import-preview" class="secondary">Periksa file</button>
-            <button type="button" id="import-save" class="primary" hidden>Impor</button>
-          </div>
-          <div id="import-report"></div>
-        </div>
-      </details>
 
       <div id="bulk-bar" class="bulk-bar" hidden>
         <span id="bulk-count"></span>
@@ -83,7 +72,7 @@
         <button type="button" id="bulk-clear" class="link">Batal pilih</button>
       </div>
 
-      <section class="card list-card">
+      <section class="card list-card" aria-label="Daftar soal">
         <div class="list-head">
           <label class="check-all"><input type="checkbox" id="select-all" /> Pilih semua</label>
         </div>
@@ -91,7 +80,7 @@
         <div id="empty-state" class="empty-state" hidden>
           <p id="empty-text"></p>
           <div class="row">
-            <button type="button" id="empty-add" class="primary">Tambah soal</button>
+            <button type="button" id="empty-add" class="primary" data-icon="plus">Tambah soal</button>
             <button type="button" id="empty-import" class="secondary">Impor CSV</button>
             <button type="button" id="empty-clear" class="secondary" hidden>Hapus filter</button>
           </div>
@@ -100,65 +89,139 @@
     </section>
   </main>
 
-  <dialog id="editor-dialog" aria-labelledby="editor-title">
+  <dialog id="import-dialog" class="modal import-dialog" aria-labelledby="import-title">
+    <div class="modal-layout">
+      <header class="dialog-head">
+        <div>
+          <h2 id="import-title">Impor CSV</h2>
+          <p class="dialog-sub">Tambahkan banyak soal dari satu file.</p>
+        </div>
+        <button type="button" id="import-close" class="icon-btn" aria-label="Tutup" data-icon="x"></button>
+      </header>
+      <div class="dialog-body">
+        <div class="import-help">
+          <p class="import-lead">Kolom yang dikenali</p>
+          <p class="column-list"><code>mapel, kelas, bab, tipe, soal, gambar, opsi_a, opsi_b, opsi_c, opsi_d, jawaban, pembahasan, aktif</code></p>
+          <p class="hint">Pemisah koma atau titik koma. Baris yang melanggar aturan ditolak dan disebut nomornya. Tidak ada data yang ditulis sebelum kamu menekan Impor.</p>
+        </div>
+        <p id="import-error" class="form-error" role="alert" hidden></p>
+        <div class="field">
+          <label for="import-file">File CSV</label>
+          <input id="import-file" type="file" accept=".csv,text/csv" />
+        </div>
+        <div id="import-report" class="import-report"></div>
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" id="import-template" class="ghost push-left">Unduh template</button>
+        <button type="button" id="import-cancel" class="secondary">Batal</button>
+        <button type="button" id="import-preview" class="secondary">Periksa file</button>
+        <button type="button" id="import-save" class="primary" hidden>Impor</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="editor-dialog" class="modal editor-dialog" aria-labelledby="editor-title">
     <form id="editor-form" novalidate>
       <header class="dialog-head">
         <h2 id="editor-title">Tambah soal</h2>
-        <button type="button" id="editor-close" class="link">Tutup</button>
+        <button type="button" id="editor-close" class="icon-btn" aria-label="Tutup" data-icon="x"></button>
       </header>
 
       <div id="editor-errors" class="error-summary" role="alert" tabindex="-1" hidden></div>
 
       <div class="dialog-body">
-        <div class="grid-2">
-          <label>Mapel <select id="subject"></select></label>
+        <section class="form-section" aria-labelledby="section-classify">
+          <h3 class="section-label" id="section-classify">Klasifikasi</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="subject">Mapel</label>
+              <select id="subject"></select>
+            </div>
+            <div class="field">
+              <label for="grade">Kelas</label>
+              <select id="grade">
+                <option value="">—</option>
+                <option value="1">Kelas 1</option>
+                <option value="2">Kelas 2</option>
+                <option value="3">Kelas 3</option>
+                <option value="4">Kelas 4</option>
+                <option value="5">Kelas 5</option>
+                <option value="6">Kelas 6</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="chapter">Bab</label>
+              <select id="chapter" disabled></select>
+              <p id="chapter-hint" class="hint">Pilih mapel dan kelas dulu.</p>
+            </div>
+            <div class="field">
+              <span class="label-text" id="type-label">Tipe</span>
+              <div class="type-toggle" role="group" aria-labelledby="type-label">
+                <button type="button" data-type="pg" aria-pressed="true">Pilihan ganda</button>
+                <button type="button" data-type="isian" aria-pressed="false">Isian</button>
+              </div>
+              <input id="type" type="hidden" value="pg" />
+            </div>
+          </div>
+        </section>
 
-          <label>Kelas
-            <select id="grade">
-              <option value="">—</option>
-              <option value="1">Kelas 1</option>
-              <option value="2">Kelas 2</option>
-              <option value="3">Kelas 3</option>
-              <option value="4">Kelas 4</option>
-              <option value="5">Kelas 5</option>
-              <option value="6">Kelas 6</option>
-            </select>
+        <section class="form-section" aria-labelledby="section-question">
+          <h3 class="section-label" id="section-question">Soal</h3>
+          <div class="field">
+            <label for="prompt">Teks soal</label>
+            <textarea id="prompt" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label for="image">Gambar (opsional)</label>
+            <input id="image" type="file" accept="image/*" />
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="section-answer">
+          <h3 class="section-label" id="section-answer">Jawaban</h3>
+          <div id="option-fields" class="grid-2">
+            <div class="field">
+              <label for="option-a">Opsi A</label>
+              <input id="option-a" />
+            </div>
+            <div class="field">
+              <label for="option-b">Opsi B</label>
+              <input id="option-b" />
+            </div>
+            <div class="field">
+              <label for="option-c">Opsi C</label>
+              <input id="option-c" />
+            </div>
+            <div class="field">
+              <label for="option-d">Opsi D</label>
+              <input id="option-d" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="answer">Jawaban benar</label>
+            <input id="answer" />
+            <p id="answer-hint" class="hint">Tulis huruf opsi yang benar, misalnya A.</p>
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="section-explanation">
+          <h3 class="section-label" id="section-explanation">Pembahasan</h3>
+          <div class="field">
+            <label for="explanation">Pembahasan</label>
+            <textarea id="explanation" rows="3"></textarea>
+          </div>
+          <label class="toggle-row" for="active">
+            <span class="toggle-copy">
+              <span class="toggle-title">Tampilkan di latihan siswa</span>
+              <span class="hint">Matikan untuk menyimpan soal sebagai draf.</span>
+            </span>
+            <span class="switch"><input id="active" type="checkbox" /></span>
           </label>
-
-          <label>Bab <select id="chapter" disabled></select></label>
-
-          <label>Tipe
-            <select id="type">
-              <option value="pg">Pilihan ganda</option>
-              <option value="isian">Isian</option>
-            </select>
-          </label>
-        </div>
-
-        <label>Soal <textarea id="prompt" rows="3"></textarea></label>
-
-        <div id="option-fields" class="grid-2">
-          <label>Opsi A <input id="option-a" /></label>
-          <label>Opsi B <input id="option-b" /></label>
-          <label>Opsi C <input id="option-c" /></label>
-          <label>Opsi D <input id="option-d" /></label>
-        </div>
-
-        <div class="grid-2">
-          <label>Jawaban <input id="answer" /></label>
-          <label>Gambar <input id="image" type="file" accept="image/*" /></label>
-        </div>
-
-        <label>Pembahasan <textarea id="explanation" rows="3"></textarea></label>
-
-        <label class="check">
-          <input id="active" type="checkbox" />
-          Aktif, tampil di latihan siswa
-        </label>
+        </section>
       </div>
 
       <footer class="dialog-foot">
-        <button type="button" id="cancel" class="link">Batal</button>
+        <button type="button" id="cancel" class="ghost push-left">Batal</button>
         <button type="submit" id="save-more" class="secondary">Simpan &amp; tambah lagi</button>
         <button type="submit" id="save" class="primary">Simpan</button>
       </footer>
@@ -166,7 +229,6 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-  <script type="module" src="src/presentation/manage.js"></script>
+  <script type="module" src="src/features/manage/index.js"></script>
 </body>
 </html>
