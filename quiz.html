@@ -7,79 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="src/features/shared/style.css" />
 </head>
 <body class="student">
-  <header class="topbar">
-    <div class="topbar-inner">
-      <span class="brand">Bank Soal<small>Latihan</small></span>
-      <span id="data-version" class="muted"></span>
-    </div>
-  </header>
-
-  <main>
-    <p id="loading" class="hint">Memuat soal…</p>
-
-    <section id="start-view" hidden>
-      <h1>Latihan soal</h1>
-      <div class="card">
-        <label>Mata pelajaran <select id="filter-subject"></select></label>
-        <label>Kelas <select id="filter-grade"></select></label>
-
-        <div class="chapters">
-          <span class="field-label">Bab</span>
-          <div id="filter-chapters" class="chapter-list" role="group" aria-label="Bab"></div>
-          <p id="chapter-hint" class="hint">Tanpa pilihan = semua bab. Boleh pilih lebih dari satu.</p>
-        </div>
-
-        <div class="amount">
-          <span class="field-label" id="amount-label">Jumlah soal</span>
-          <div class="amount-row" id="amount-row" role="group" aria-labelledby="amount-label">
-            <div class="segmented" id="amount-presets">
-              <button type="button" data-amount="5" aria-pressed="false">5</button>
-              <button type="button" data-amount="10" aria-pressed="true">10</button>
-              <button type="button" data-amount="20" aria-pressed="false">20</button>
-              <button type="button" id="amount-other" aria-pressed="false">Lainnya</button>
-            </div>
-            <input id="amount" type="number" min="1" step="1" inputmode="numeric" value="10" placeholder="Jumlah soal" aria-label="Jumlah soal lain" />
-          </div>
-        </div>
-
-        <button id="start" class="primary big block" type="button">Mulai</button>
-        <p id="availability" class="hint"></p>
-      </div>
-
-      <div class="card" id="history-section" hidden>
-        <h2>Latihan terakhir</h2>
-        <ul id="history-list" class="history"></ul>
-      </div>
-    </section>
-
-    <section id="session-view" hidden>
-      <div class="row between session-head">
-        <span id="session-progress" class="muted"></span>
-        <button id="exit" class="link" type="button">Keluar</button>
-      </div>
-
-      <div class="progress" aria-hidden="true"><div id="progress-fill"></div></div>
-      <div id="number-strip" class="number-strip" role="group" aria-label="Nomor soal"></div>
-
-      <article class="card" id="question-card"></article>
-
-      <div class="session-actions">
-        <button id="prev" class="secondary big" type="button">‹ Kembali</button>
-        <button id="finish" class="link" type="button">Selesai</button>
-        <button id="next" class="primary big" type="button">Lanjut ›</button>
-      </div>
-    </section>
-
-    <section id="result-view" hidden>
-      <div class="card" id="result-card"></div>
-    </section>
-
-    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
-  </main>
-
-  <script type="module" src="src/features/quiz/index.js"></script>
+  <div id="app"></div>
+  <script type="module" src="/src/features/quiz/main.js"></script>
 </body>
 </html>
