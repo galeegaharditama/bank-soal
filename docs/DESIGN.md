@@ -234,15 +234,26 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
   sampai sesi ada.
 
 ### Halaman siswa (shared tokens)
-- Layout kuis tetap seperti sebelumnya; token, font, tombol, input, kartu, dan topbar
-  mengikuti sistem ini. Opsi jawaban rata kiri, target sentuh 48 px, hasil memakai
-  `tabular-nums`.
+- Token, font, tombol, input, kartu, dan topbar mengikuti sistem ini.
+- Mulai: pilihan bab memakai ikon centang SVG saat aktif; tombol `Mulai` disembunyikan
+  saat tidak ada soal yang cocok dan diganti catatan `.hint.empty-note` yang menyebut
+  langkah berikutnya.
+- Menjawab: opsi jawaban rata kiri, ikon centang SVG di kanan saat terpilih, target
+  sentuh 56 px, jarak antar opsi 12 px. Progress bar memakai `transform: scaleX()`.
+  Di HP (<= 620 px) bilah `Kembali` / `Selesai` / `Lanjut` menempel bawah layar
+  (`position: fixed`, padding safe-area), dan `#session-view` diberi ruang bawah 84 px.
+- Hasil: skor `tabular-nums`; hanya jawaban yang dijawab dan salah yang dihitung di
+  `Salah (n)` dan `Ulangi yang salah`. Jika tidak ada yang salah, filter disembunyikan.
+  Chip filter tinggi minimal 44 px (48 px di HP). Pembahasan memakai label `Jawabanmu`
+  dan `Kunci` sejajar; jawaban kosong berlabel `Tidak dijawab`.
+- Loading memakai kartu `.quiz-loading` dengan 4 baris `.skeleton-line` dan teks
+  pembaca layar. Navigasi kuis memakai ikon SVG `chevron-left` / `chevron-right` / `check`.
 
 ## 7. Keadaan halaman
 
 | Keadaan | Tampilan |
 |---|---|
-| Memuat | Kerangka baris `.skeleton-row` (`--tint`) + teks untuk pembaca layar, `aria-busy` di daftar soal |
+| Memuat | Kerangka baris `.skeleton-row` (`--tint`) + teks untuk pembaca layar, `aria-busy` di daftar soal; kuis memakai `.quiz-loading` + `.skeleton-line` |
 | Kosong | Satu kalimat + aksi utama (tombol), misalnya `Belum ada soal.` + `Tambah soal` |
 | Galat | Kartu `--danger-soft` berisi penyebab + `Coba lagi`; galat aksi memakai toast merah |
 | Berhasil | Toast singkat; aksi yang bisa dibatalkan punya `Urungkan` |
@@ -266,7 +277,7 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
 - Transisi hanya `background-color`, `border-color`, `color`, `opacity`, dan `transform`,
   durasi 140 ms (switch/progress 120 ms).
 - Tidak ada `transition-all`, hover scale, parallax, animasi loop, atau entrance per elemen.
-- Satu-satunya animasi layout secara visual adalah progress bar kuis (width 120 ms linear).
+- Progress bar kuis memakai `transform: scaleX()` (120 ms linear), bukan animasi `width`.
 
 ## 10. Jangan
 

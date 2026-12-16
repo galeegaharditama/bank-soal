@@ -867,6 +867,11 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 
 /* ---------- quiz: start ---------- */
 
+.quiz-loading { display: flex; flex-direction: column; gap: 12px; }
+.skeleton-line { height: 16px; border-radius: 6px; background: var(--tint); }
+.skeleton-line.skeleton-title { width: 44%; height: 24px; }
+.skeleton-line.short { width: 64%; }
+
 .amount { margin: 0 0 16px; }
 .amount-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
 .amount-row input {
@@ -883,9 +888,11 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 
 .segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; min-width: 0; }
 .segmented button {
+  padding: 0 8px;
   background: var(--tint);
   border-color: var(--border);
   color: var(--text);
+  white-space: nowrap;
 }
 .segmented button:hover { background: var(--tint-hover); }
 .segmented button[aria-pressed="true"] {
@@ -912,7 +919,7 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 
 .chapter {
   min-height: 48px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   background: var(--tint);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -927,18 +934,37 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
   font-weight: 600;
 }
 
-.chapter[aria-pressed="true"]::before { content: "✓ "; }
+.chapter-check { display: none; }
+.chapter[aria-pressed="true"] .chapter-check { display: block; }
+
+.hint.empty-note {
+  margin-top: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 22px;
+}
 
 /* ---------- quiz: session ---------- */
 
 .progress { height: 4px; background: var(--border); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
-#progress-fill { height: 100%; width: 0; background: var(--accent); transition: width 120ms linear; }
+#progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: var(--accent);
+  transition: transform 120ms linear;
+}
 
 .number-strip {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .number-strip button {
@@ -964,7 +990,7 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
   outline-offset: 1px;
 }
 
-.meta { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.meta { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 
 .session-head { margin-bottom: 8px; }
 .session-head #session-progress { font-size: 14px; }
@@ -973,7 +999,7 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 
 .question-image { max-width: 100%; border-radius: var(--radius-sm); margin-bottom: 16px; display: block; }
 
-.options { display: flex; flex-direction: column; gap: 10px; }
+.options { display: flex; flex-direction: column; gap: 12px; }
 
 .option {
   display: flex;
@@ -981,7 +1007,7 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
   justify-content: flex-start;
   gap: 12px;
   min-height: 56px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   text-align: left;
   background: var(--card);
   border: 1px solid var(--border);
@@ -993,8 +1019,9 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 .option:hover { background: var(--tint); }
 
 .option .letter {
-  flex: 0 0 30px;
-  height: 30px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -1010,10 +1037,11 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 }
 
 .option.selected .letter { background: var(--accent); color: #fff; }
-.option.selected::after { content: "\2713"; margin-left: auto; color: var(--accent); font-weight: 600; }
+.option-check { margin-left: auto; color: var(--accent); opacity: 0; }
+.option.selected .option-check { opacity: 1; }
 
 .answer-field { font-size: 14px; color: var(--muted); }
-.answer-field input { font-size: 18px; }
+.answer-field input { font-size: 18px; min-height: 48px; }
 
 .session-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 
@@ -1038,17 +1066,23 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 }
 
 @media (max-width: 620px) {
+  #session-view:not([hidden]) { padding-bottom: 84px; }
   .session-actions .big { padding: 0 14px; }
 
   .session-actions {
-    position: sticky;
+    position: fixed;
+    left: 0;
+    right: 0;
     bottom: 0;
     z-index: 4;
-    margin: 16px -16px 0;
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     background: var(--card);
     border-top: 1px solid var(--border);
   }
+
+  .session-actions #finish { min-height: 48px; }
+  .chip { min-height: 48px; }
 }
 
 /* ---------- quiz: result ---------- */
@@ -1081,11 +1115,11 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 }
 
 .review-head-row h2 { margin: 0; }
-.review-filter { display: flex; gap: 6px; }
+.review-filter { display: flex; gap: 8px; }
 
 .chip {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 16px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--card);
@@ -1101,23 +1135,23 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 
 .review-item {
   border-top: 1px solid var(--border);
-  padding: 16px 0 12px;
+  padding: 16px 0;
 }
 
-.review-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.review-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .review-prompt { font-weight: 600; margin-bottom: 8px; white-space: pre-wrap; }
 .review-line { display: flex; gap: 8px; font-size: 14px; margin: 0 0 4px; }
-.review-label { flex: 0 0 88px; color: var(--muted); }
+.review-label { flex: 0 0 96px; color: var(--muted); }
 .review-line strong { overflow-wrap: anywhere; }
 .review-explanation {
   margin-top: 8px;
-  padding: 10px 12px;
+  padding: 12px 16px;
   border-radius: var(--radius-sm);
   background: var(--tint);
   font-size: 14px;
   white-space: pre-wrap;
 }
-.review-image { max-width: 100%; border-radius: 8px; margin: 6px 0; }
+.review-image { max-width: 100%; border-radius: 8px; margin: 8px 0; }
 
 @media (prefers-reduced-motion: reduce) {
   #progress-fill { transition: none; }

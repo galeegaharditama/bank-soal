@@ -7,12 +7,13 @@
 
   let reviewFilter = $state('all');
 
-  const wrongItems = $derived(result ? result.items.filter((item) => !item.correct) : []);
+  const isWrong = (item) => isAnswered(item.response) && !item.correct;
+  const wrongItems = $derived(result ? result.items.filter(isWrong) : []);
   const reviewItems = $derived(
     result
       ? result.items
           .map((item, index) => ({ item, index }))
-          .filter(({ item }) => reviewFilter === 'all' || !item.correct)
+          .filter(({ item }) => reviewFilter === 'all' || isWrong(item))
       : []
   );
 
@@ -21,7 +22,7 @@
   });
 
   function scoreNote(score, total) {
-    if (score === total) return 'Semua benar. Mantap!';
+    if (score === total) return 'Semua benar. Mantap.';
     if (score >= total * 0.7) return 'Bagus. Pelajari pembahasan yang salah, lalu ulangi.';
     return 'Belum apa-apa. Baca pembahasannya, lalu ulangi yang salah.';
   }
@@ -74,26 +75,31 @@
     <div>
       <div class="review-head-row">
         <h2>Pembahasan</h2>
-        <div class="review-filter">
-          <button
-            type="button"
-            class="chip"
-            aria-pressed={reviewFilter === 'all'}
-            onclick={() => (reviewFilter = 'all')}
-          >
-            Semua ({result.items.length})
-          </button>
-          <button
-            type="button"
-            class="chip"
-            aria-pressed={reviewFilter === 'wrong'}
-            onclick={() => (reviewFilter = 'wrong')}
-          >
-            Salah ({wrongItems.length})
-          </button>
-        </div>
+        {#if wrongItems.length}
+          <div class="review-filter">
+            <button
+              type="button"
+              class="chip"
+              aria-pressed={reviewFilter === 'all'}
+              onclick={() => (reviewFilter = 'all')}
+            >
+              Semua ({result.items.length})
+            </button>
+            <button
+              type="button"
+              class="chip"
+              aria-pressed={reviewFilter === 'wrong'}
+              onclick={() => (reviewFilter = 'wrong')}
+            >
+              Salah ({wrongItems.length})
+            </button>
+          </div>
+        {/if}
       </div>
 
+      {#if !reviewItems.length}
+        <p class="muted">Belum ada soal yang salah.</p>
+      {/if}
       <ol class="review">
         {#each reviewItems as { item, index } (index)}
           {@const question = item.question}

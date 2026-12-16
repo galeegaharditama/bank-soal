@@ -3,6 +3,7 @@
   import { countByType, matchesFilter, selectQuestions, shuffle } from '$lib/domain/model/question/Selection.js';
   import { setStatus } from '../shared/feedback.svelte.js';
   import { unique } from '../shared/ui.js';
+  import Icon from '../shared/Icon.svelte';
   import HistoryList from './HistoryList.svelte';
 
   let { pool = [], historyEntries = [], onStart } = $props();
@@ -36,7 +37,13 @@
   );
   const availability = $derived.by(() => {
     const matching = matchingQuestions;
-    if (!matching.length) return { text: 'Belum ada soal untuk pilihan ini', disabled: true };
+    if (!matching.length) {
+      return {
+        text: 'Belum ada soal untuk pilihan ini. Coba ganti mapel, kelas, atau bab.',
+        disabled: true,
+        empty: true,
+      };
+    }
 
     const { total, pg, isian } = countByType(matching);
     const stock = `${total} soal tersedia · ${pg} pilihan ganda · ${isian} isian`;
@@ -44,7 +51,7 @@
       requested < 1
         ? `${stock}. Isi jumlah soal minimal 1.`
         : `${stock}, ${Math.min(requested, total)} akan dipakai`;
-    return { text, disabled: requested < 1 };
+    return { text, disabled: requested < 1, empty: false };
   });
 
   $effect(() => {
@@ -120,6 +127,7 @@
         aria-pressed={effectiveChapters.length === 0}
         onclick={() => (selectedChapters = [])}
       >
+        <Icon name="check" className="icon chapter-check" />
         Semua bab
       </button>
       {#each chapterOptions as chapter (chapter)}
@@ -130,6 +138,7 @@
           aria-pressed={selectedChapters.includes(chapter)}
           onclick={() => toggleChapter(chapter)}
         >
+          <Icon name="check" className="icon chapter-check" />
           {chapter}
         </button>
       {/each}
@@ -162,10 +171,14 @@
     </div>
   </div>
 
-  <button id="start" class="primary big block" type="button" disabled={availability.disabled} onclick={start}>
-    Mulai
-  </button>
-  <p id="availability" class="hint">{availability.text}</p>
+  {#if !availability.empty}
+    <button id="start" class="primary big block" type="button" disabled={availability.disabled} onclick={start}>
+      Mulai
+    </button>
+  {/if}
+  <p id="availability" class="hint" class:empty-note={availability.empty} role={availability.empty ? 'status' : undefined}>
+    {availability.text}
+  </p>
 </div>
 
 <HistoryList entries={historyEntries} />

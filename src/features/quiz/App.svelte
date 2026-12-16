@@ -74,6 +74,7 @@
     }
 
     loading = true;
+    setStatus('');
     try {
       pool = await questionRepository.list({ activeOnly: true });
       updatedAt = await questionRepository.latestUpdate().catch(() => null);
@@ -98,7 +99,13 @@
 </header>
 
 <main>
-  <p id="loading" class="hint" hidden={!loading}>Memuat soal…</p>
+  <div id="loading" class="card quiz-loading" role="status" aria-live="polite" hidden={!loading}>
+    <span class="sr-only">Memuat soal...</span>
+    <div class="skeleton-line skeleton-title" aria-hidden="true"></div>
+    <div class="skeleton-line" aria-hidden="true"></div>
+    <div class="skeleton-line short" aria-hidden="true"></div>
+    <div class="skeleton-line" aria-hidden="true"></div>
+  </div>
 
   <section id="start-view" hidden={view !== 'start'}>
     <QuizStart {pool} {historyEntries} onStart={startSession} />

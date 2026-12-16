@@ -1,5 +1,6 @@
 <script>
   import { TYPE_LABELS } from '../shared/ui.js';
+  import Icon from '../shared/Icon.svelte';
   import { isAnswered, isCorrect } from '$lib/domain/model/question/Answer.js';
   import { optionsOf } from '$lib/domain/model/question/Question.js';
 
@@ -12,7 +13,7 @@
   const currentImageUrl = $derived(currentQuestion ? imageRepository.urlFor(currentQuestion.imagePath) : null);
   const answeredCount = $derived(session ? session.answers.filter(isAnswered).length : 0);
   const remainingCount = $derived(session ? session.questions.length - answeredCount : 0);
-  const progressPercent = $derived(session ? (answeredCount / session.questions.length) * 100 : 0);
+  const progressRatio = $derived(session ? answeredCount / session.questions.length : 0);
 
   const confirmLeaving = (event) => {
     event.preventDefault();
@@ -82,7 +83,7 @@
   </div>
 
   <div class="progress" aria-hidden="true">
-    <div id="progress-fill" style:width={`${progressPercent}%`}></div>
+    <div id="progress-fill" style:transform={`scaleX(${progressRatio})`}></div>
   </div>
   <div id="number-strip" class="number-strip" role="group" aria-label="Nomor soal">
     {#each session.questions as _, index (index)}
@@ -142,6 +143,7 @@
           >
             <span class="letter">{option.letter}</span>
             <span>{option.text}</span>
+            <Icon name="check" className="icon option-check" />
           </button>
         {/each}
       </div>
@@ -151,7 +153,7 @@
         <input
           type="text"
           autocomplete="off"
-          placeholder="Tulis jawaban..."
+          placeholder="Tulis jawaban"
           value={session.answers[session.index] ?? ''}
           oninput={(event) => (session.answers[session.index] = event.currentTarget.value)}
         />
@@ -161,7 +163,8 @@
 
   <div class="session-actions">
     <button id="prev" class="secondary big" type="button" disabled={session.index === 0} onclick={() => goTo(session.index - 1)}>
-      ‹ Kembali
+      <Icon name="chevron-left" />
+      Kembali
     </button>
     <button id="finish" class="link" type="button" onclick={finishSession}>
       {remainingCount ? `Selesai · ${remainingCount} belum` : 'Selesai'}
@@ -173,7 +176,8 @@
       disabled={session.index === session.questions.length - 1}
       onclick={() => goTo(session.index + 1)}
     >
-      Lanjut ›
+      Lanjut
+      <Icon name="chevron-right" />
     </button>
   </div>
 {/if}
