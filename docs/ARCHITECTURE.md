@@ -86,11 +86,13 @@ src/
     model/
       question/Question.js        entity, options, validasi PRD
       question/Answer.js          normalisasi jawaban + angka Indonesia
-      question/Selection.js       filter, shuffle, pemilihan soal kuis
+      question/Selection.js       filter, shuffle, pemilihan soal kuis + blok cerita
+      story/Story.js              entity cerita + validasi mapel/kelas/teks
       taxonomy/Taxonomy.js        normalizeName, nameKey, chapterKey, validateName
       taxonomy/TaxonomyPlan.js    rencana impor mapel/bab (murni)
     repository/
       question/IQuestionRepository.js
+      story/IStoryRepository.js
       taxonomy/ITaxonomyRepository.js
       auth/IAuthRepository.js
       image/IImageRepository.js
@@ -98,6 +100,7 @@ src/
   data/
     datasource/                   kontrak sumber data
       question/IRemoteQuestionDataSource.js
+      story/IRemoteStoryDataSource.js
       taxonomy/IRemoteTaxonomyDataSource.js
       auth/IRemoteAuthDataSource.js
       image/IRemoteImageDataSource.js
@@ -108,11 +111,13 @@ src/
       IRemoteStorageGateway.js
     remote/
       question/RemoteQuestionDataSource.js
+      story/RemoteStoryDataSource.js
       taxonomy/RemoteTaxonomyDataSource.js
       auth/RemoteAuthDataSource.js
       image/RemoteImageDataSource.js
       response/                   bentuk data netral dari remote
         QuestionResponse.js
+        StoryResponse.js
         SubjectResponse.js
         ChapterResponse.js
         AuthUserResponse.js
@@ -126,11 +131,13 @@ src/
         index.js
     mapper/
       QuestionMapper.js           response <-> entity
+      StoryMapper.js              response <-> entity
       TaxonomyMapper.js
     local/
       history/LocalStorageHistoryDataSource.js
     repository/
       question/QuestionRepository.js
+      story/StoryRepository.js
       taxonomy/TaxonomyRepository.js
       auth/AuthRepository.js
       image/ImageRepository.js
@@ -157,6 +164,7 @@ src/
       QuestionList.svelte
       QuestionRow.svelte
       QuestionEditor.svelte
+      StoryComposer.svelte
       CsvPanel.svelte
     quiz/                         halaman siswa
       main.js
@@ -187,12 +195,12 @@ sequenceDiagram
   participant DB as Supabase
   UI->>Repo: list({ activeOnly })
   Repo->>DS: list(filter)
-  DS->>GW: select questions + subjects + chapters
+  DS->>GW: select questions + subjects + chapters + stories
   GW->>DB: PostgREST
   DB-->>GW: rows snake_case
   GW-->>DS: rows camelCase
   DS-->>Repo: QuestionResponse[]
-  Repo-->>UI: Question[] + nama mapel/bab
+  Repo-->>UI: Question[] + nama mapel/bab + teks cerita
 ```
 
 Penulisan memakai arah sebaliknya:
@@ -250,14 +258,22 @@ consumer bergantung pada method yang tidak dipakainya.
 |---|---|---|
 | `subjects` | mapel | `name` unik case-insensitive |
 | `chapters` | bab per mapel + kelas | unik per `subject_id`, `grade`, `name` |
-| `questions` | soal | `subject_id`, `grade`, `chapter_id` opsional |
+| `stories` | teks cerita | satu mapel + kelas, `chapter_id` opsional |
+| `questions` | soal | `subject_id`, `grade`, `chapter_id` opsional, `story_id` + `story_position` |
 
 Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 
 - FK komposit `questions (chapter_id, subject_id, grade)` memastikan bab harus satu mapel
   dan satu kelas dengan soalnya.
-- `active = false` berarti draf: boleh belum lengkap dan tidak muncul di kuis.
-- Trigger `touch_updated_at` mengisi `updated_at`; header kuis menampilkan tanggal terbaru.
+- `questions.story_id` dan `story_position` diisi bersama atau dikosongkan bersama;
+  `story_position` mulai 1. FK komposit + trigger `questions_story_scope` memastikan anggota
+  memakai mapel, kelas, dan bab yang sama dengan ceritanya (termasuk saat `chapter_id` kosong).
+- `RemoteQuestionDataSource.list` membaca `stories` lalu menempelkan `storyBody` tampilan ke
+  response soal. `storyBody` tidak pernah ditulis ke baris `questions`.
+- `active = false` berarti draf: boleh belum lengkap dan tidak muncul di kuis. Draf cerita yang
+  belum dipakai tidak muncul di kuis karena kuis hanya membaca soal aktif.
+- Trigger `touch_updated_at` mengisi `updated_at`; `latestUpdate` mengambil waktu terbaru dari
+  soal aktif dan cerita sehingga header kuis ikut berubah saat teks cerita disunting.
 - RLS: siapa pun boleh `select`; hanya user terautentikasi yang boleh menulis.
 - Kolom `answer` ikut terbaca publik. Ini diterima PRD 4.2 untuk latihan mandiri.
 
@@ -278,12 +294,17 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 2. Login ditangani `LoginForm`; sesi tersimpan oleh Supabase.
 3. Setelah login, `App.svelte` memuat semua soal + mapel + bab lewat `refresh`, lalu merender
    filter, daftar, dan isi dropdown editor.
-4. `QuestionEditor.svelte` menangani dialog tambah/edit/duplikat, validasi, upload gambar,
-   dan dirty check sebelum menutup.
-5. `QuestionList.svelte` dan `QuestionRow.svelte` merender baris; semua aksi diberikan dari
-   `App.svelte`.
-6. `CsvPanel.svelte` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan ekspor.
-7. Bulk aktif/nonaktif/hapus serta undo ada di `App.svelte` karena mengubah state halaman.
+4. `QuestionEditor.svelte` menangani dialog tambah/edit/duplikat, pilihan cerita, validasi,
+   upload gambar, dan dirty check sebelum menutup. Cerita dimuat lewat `storyRepository.list()`
+   di `App.svelte` dan diteruskan bersama daftar soal untuk default nomor urut.
+5. `StoryComposer.svelte` adalah dialog khusus **Buat soal cerita**: blok pertanyaan sebagai
+   array state, validasi per blok, upload gambar, lalu `storyRepository.create` diikuti
+   `questionRepository.createMany` dengan `storyId` dan `storyPosition` 1..N.
+6. `QuestionList.svelte` dan `QuestionRow.svelte` merender baris; semua aksi diberikan dari
+   `App.svelte`. Baris anggota cerita menandai `Soal cerita · pertanyaan <nomor>`.
+7. `CsvPanel.svelte` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan ekspor.
+8. Bulk aktif/nonaktif/hapus serta undo ada di `App.svelte` karena mengubah state halaman.
+   Undo memakai `createMany` dengan entity soal lengkap sehingga keanggotaan cerita ikut kembali.
 
 ### Kuis (`features/quiz`)
 
@@ -291,9 +312,13 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 2. `QuizStart.svelte` mengisi filter mapel/kelas/bab, jumlah soal, dan ketersediaan.
    `HistoryList.svelte` membaca 5 sesi terakhir dari localStorage.
 3. `QuizSession.svelte` memiliki state sesi (jawaban, indeks), navigasi, konfirmasi keluar, dan
-   penjaga `beforeunload`.
+   penjaga `beforeunload`. Bila soal aktif punya `storyBody`, bacaan dirender di atas pertanyaan.
 4. Saat selesai, `QuizSession` menilai dengan `isCorrect`; `App.svelte` menyimpan riwayat lalu
-   `QuizResult.svelte` menampilkan skor dan pembahasan.
+   `QuizResult.svelte` menampilkan skor dan pembahasan. Review menampilkan bacaan dalam bagian
+   lipat per anggota cerita.
+5. Pemilihan soal di `Selection.js`: `selectQuestions` memperlakukan soal ber-`storyId` sebagai
+   satu blok utuh berurutan; `arrangeForSession` dipakai **Ulangi semua** dan **Ulangi yang salah**
+   agar blok cerita tetap utuh dan berurutan.
 
 ### Mapel & Bab (`features/taxonomy`)
 
@@ -333,8 +358,10 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 
 | File | Yang dijaga |
 |---|---|
-| `domain/model/question/Question.test.mjs` | entity, validasi, pencocokan jawaban |
-| `domain/model/question/Selection.test.mjs` | komposisi pg/isian, filter, shuffle |
+| `domain/model/question/Question.test.mjs` | entity, validasi, pencocokan jawaban, field cerita |
+| `domain/model/question/Selection.test.mjs` | komposisi pg/isian, filter, shuffle, blok cerita utuh/berurutan |
+| `domain/model/story/Story.test.mjs` | validasi mapel/kelas/teks cerita |
+| `data/mapper/StoryMapper.test.mjs` | pemetaan response cerita <-> entity <-> row |
 | `domain/model/taxonomy/Taxonomy.test.mjs` | normalisasi nama dan key |
 | `domain/model/taxonomy/TaxonomyPlan.test.mjs` | rencana impor, duplikat, case |
 | `data/csv/QuestionCsv.test.mjs` | parser, impor, ekspor, round-trip template |
@@ -394,6 +421,7 @@ dukungan count, dan penanganan timestamp server.
 - Belum ada cache offline atau service worker.
 - Skor hanya dihitung di browser; belum ada penilaian server-side.
 - Impor ulang file yang sama akan membuat duplikat; belum ada deduplikasi.
+- Ekspor/impor CSV belum membawa cerita dan urutan anggota; pertanyaan anggota menjadi soal lepas.
 - Riwayat latihan hanya di perangkat itu, maksimal 20 entri.
 - Belum ada fitur lapor soal.
 

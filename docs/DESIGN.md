@@ -167,6 +167,8 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
 - Hover `--tint`; terpilih `--accent-soft` + garis kiri 3 px `--accent` + checkbox tercentang.
 - Klik mana pun di baris membuka editor.
 - Menu `···`: panel mengapung radius 14, item 40 px (44 px di HP), `Hapus` warna danger.
+- Meta anggota cerita memuat `Soal cerita · pertanyaan <n>` sebagai teks biasa di baris meta
+  13 px yang sama, bukan badge berwarna atau ikon tambahan.
 - Baris tinggi minimum 76 px di desktop. Di HP (<= 760 px): teks dan meta mengambil baris
   sendiri, switch turun ke baris ketiga sejajar teks soal.
 
@@ -197,6 +199,23 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
   huruf opsi.
 - Status aktif memakai `.toggle-row`: judul + penjelasan di kiri, switch di kanan.
 - Footer: `Batal` kiri (`.push-left`), `Simpan & tambah lagi` sekunder, `Simpan` primer.
+
+### Dialog Buat soal cerita
+- Pemicu `Buat soal cerita` ada di deretan aksi header sebagai tombol sekunder; `Tambah soal`
+  tetap satu tombol primer. Di HP kedua tombol selebar baris dengan `Tambah soal` di atas.
+- Dialog memakai `.story-dialog` (720 px, di HP layar penuh seperti editor soal) dan `#story-form`.
+  Isi berurutan: section **Cerita** (mapel, kelas, bab opsional, teks cerita), section
+  **Pertanyaan** (blok-blok + `Tambah pertanyaan`), lalu switch **Tampilkan di latihan siswa**.
+- Tiap blok pertanyaan adalah `fieldset.story-block` dengan `legend` `Pertanyaan <n>`, border
+  hairline, radius 10, padding 16 (12 di HP). Tombol `Naik`, `Turun`, `Hapus` berupa ghost
+  40 px (44 px di HP) di kanan atas blok; nonaktif pada batas urutan atau blok terakhir.
+- Field di dalam blok sama dengan editor soal: tipe memakai `.type-toggle`, lalu teks soal,
+  opsi A-D (hanya pilihan ganda), jawaban, gambar, pembahasan.
+- Galat validasi memakai ringkasan galat editor di atas isi dialog; pesan per blok berawalan
+  `Pertanyaan <n>:`. Isian tidak di-reset.
+- Bagian **Soal cerita (opsional)** di editor soal berisi select cerita, textarea teks cerita,
+  dan input angka `Pertanyaan ke-`. Saat cerita terpilih, field Klasifikasi nonaktif dan hint
+  menjelaskan alasannya; tidak ada warna merah atau kunci bergaya baru.
 
 ### Impor CSV
 - Pemicu tunggal di header halaman membuka dialog impor (tidak ada kartu impor di halaman).
@@ -248,6 +267,14 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
   dan `Kunci` sejajar; jawaban kosong berlabel `Tidak dijawab`.
 - Loading memakai kartu `.quiz-loading` dengan 4 baris `.skeleton-line` dan teks
   pembaca layar. Navigasi kuis memakai ikon SVG `chevron-left` / `chevron-right` / `check`.
+- Soal cerita: bacaan tampil di `.story-reading` di atas `.prompt` untuk setiap soal anggota,
+  memakai latar `--tint`, garis `--border`, radius 10, padding 16, label `Bacaan` 13 px `--muted`,
+  dan isi 16/26 `white-space: pre-wrap`. Kartu soal tetap satu kartu; bacaan tidak memakai
+  kartu kedua berlatar putih, bayangan, atau warna aksen tambahan. Meta soal anggota memuat
+  teks `Soal cerita` sebelum tipe.
+- Review hasil: tiap soal anggota punya `<details class="review-story">` berlabel `Bacaan`;
+  `summary` tinggi minimal 44 px dan panel isi memakai `--tint` radius 10. Teks cerita tidak
+  ditampilkan untuk soal lepas.
 
 ## 7. Keadaan halaman
 
@@ -295,4 +322,5 @@ Setiap perubahan UI dicek dengan:
 - Render 1280 px dan 390 px untuk `index.html`, `taxonomy.html`, dan `quiz.html`.
 - Alur: login (galat & sukses), cari/filter, toggle aktif, tambah/edit/duplikat/hapus,
   pilih massal, impor CSV (galat, pratinjau, impor), ekspor, tambah/rename/hapus mapel &
-  bab, serta sesi kuis.
+  bab, buat soal cerita (tambah/hapus/geser blok, validasi, draf), edit cerita di editor soal,
+  serta sesi kuis dengan blok cerita, review, dan ulangi.

@@ -18,6 +18,7 @@ const ALIASES = {
   aktif: ['aktif', 'active'],
 };
 
+// shortcut: ekspor/impor CSV belum membawa cerita; pertanyaan anggota keluar sebagai soal lepas, tambahkan kolom cerita + urutan saat CSV cerita dikerjakan.
 /** One header for export and for the downloadable template. */
 export const CSV_COLUMNS = [
   'mapel', 'kelas', 'bab', 'tipe', 'soal', 'gambar',

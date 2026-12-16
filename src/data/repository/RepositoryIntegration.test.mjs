@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { IRemoteTableGateway } from '../gateway/IRemoteTableGateway.js';
 import { RemoteQuestionDataSource } from '../remote/question/RemoteQuestionDataSource.js';
+import { RemoteStoryDataSource } from '../remote/story/RemoteStoryDataSource.js';
 import { RemoteTaxonomyDataSource } from '../remote/taxonomy/RemoteTaxonomyDataSource.js';
 import { QuestionRepository } from './question/QuestionRepository.js';
+import { StoryRepository } from './story/StoryRepository.js';
 import { TaxonomyRepository } from './taxonomy/TaxonomyRepository.js';
 import { createQuestion } from '../../domain/model/question/Question.js';
+import { createStory } from '../../domain/model/story/Story.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -52,8 +55,8 @@ class MemoryTable extends IRemoteTableGateway {
       const stored = {
         ...row,
         id: row.id ?? `id-${++this.sequence}`,
-        createdAt: row.createdAt ?? `2026-01-01T00:00:0${this.sequence}Z`,
-        updatedAt: `2026-01-01T00:00:0${this.sequence}Z`,
+        createdAt: row.createdAt ?? `2026-01-01T00:00:${String(this.sequence).padStart(2, '0')}Z`,
+        updatedAt: `2026-01-01T00:00:${String(this.sequence).padStart(2, '0')}Z`,
       };
       this.rows(table).push(stored);
       return stored;
@@ -72,9 +75,10 @@ class MemoryTable extends IRemoteTableGateway {
   }
 }
 
-const table = new MemoryTable({ questions: [], subjects: [], chapters: [] });
+const table = new MemoryTable({ questions: [], subjects: [], chapters: [], stories: [] });
 const taxonomy = new TaxonomyRepository(new RemoteTaxonomyDataSource(table));
 const repository = new QuestionRepository(new RemoteQuestionDataSource(table));
+const storyRepository = new StoryRepository(new RemoteStoryDataSource(table));
 
 // Mapel + bab are normalised and reused.
 const subject = await taxonomy.createSubject('  Matematika   Dasar ');
@@ -148,12 +152,45 @@ assert.equal((await taxonomy.listSubjects()).filter((item) => item.name.toLowerC
 const again = await taxonomy.ensure(imported);
 assert.equal(again.subjectIdFor('IPA'), imported[0].subjectId, 'ensure is idempotent');
 
-// latestUpdate reads the newest active row.
-assert.equal(await repository.latestUpdate(), null, 'no active question yet');
+// A story is stored once; members read its body and keep their numbered order.
+const story = await storyRepository.create(
+  createStory({ subjectId: subject.id, chapterId: chapter.id, grade: 3, body: 'Kisah kancil.' })
+);
+assert.ok(story.id, 'story insert returns the stored id');
+const member = await repository.create(
+  createQuestion({ ...draft, prompt: 'Siapa tokohnya?', storyId: story.id, storyPosition: 1, active: true })
+);
+const listedStory = await repository.list();
+const memberEntity = listedStory.find((question) => question.id === member.id);
+assert.equal(memberEntity.storyId, story.id);
+assert.equal(memberEntity.storyPosition, 1, 'story position survives the write');
+assert.equal(memberEntity.storyBody, 'Kisah kancil.', 'list joins the story body');
+
+// Undo delete: createMany puts members back with the same story and position.
+const removedMember = listedStory.filter((question) => question.id === member.id);
+await repository.removeMany(removedMember.map((question) => question.id));
+assert.equal((await repository.list()).some((question) => question.id === member.id), false);
+await repository.createMany(removedMember);
+const restored = (await repository.list()).find((question) => question.id === member.id);
+assert.equal(restored.storyId, story.id, 'restored question keeps its story');
+assert.equal(restored.storyPosition, 1, 'restored question keeps its position');
+
+// latestUpdate reads the newest active question before any story edit happens.
 const newest = await repository.create(imported[1]);
 assert.equal(
   await repository.latestUpdate(),
   table.rows('questions').find((row) => row.id === newest.id).updatedAt
+);
+
+// Editing the story text changes the body seen by its members.
+const updatedStory = await storyRepository.updateBody(story.id, 'Kisah kancil yang baru.');
+assert.equal(updatedStory.body, 'Kisah kancil yang baru.');
+const bodyAfterEdit = (await repository.list()).find((question) => question.id === member.id);
+assert.equal(bodyAfterEdit.storyBody, 'Kisah kancil yang baru.');
+assert.equal(
+  await repository.latestUpdate(),
+  table.rows('stories').find((row) => row.id === story.id).updatedAt,
+  'a story edit moves latestUpdate forward'
 );
 
 console.log('Repository integration checks passed.');

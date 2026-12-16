@@ -8,7 +8,8 @@ one free flow (skip, back, number strip), corrections only at the end, 5/10/20 q
 
 1. Create a project at supabase.com (free plan is enough).
 2. SQL Editor → paste all of `schema.sql` → Run. The script is safe to run again; it recreates the
-   policies and keeps the existing rows.
+   policies and keeps the existing rows. An existing database must run it again once to add the
+   `stories` table and the story columns on `questions`.
    Coming from the older flat table (`subject`/`chapter` text columns)? **Export `questions` to CSV
    first**, then run `schema.sql`, then `migration-relations.sql` (it prints two counts that must both
    be 0), and finally `migration-drop-legacy.sql`.
@@ -28,6 +29,8 @@ one free flow (skip, back, number strip), corrections only at the end, 5/10/20 q
 - `chapters` — bab, one per mapel + kelas (`subject_id`, `grade`, `name`, unique per mapel+kelas).
 - `questions` — soal; stores `subject_id`, `grade` and an optional `chapter_id`. A composite foreign
   key makes it impossible to point a kelas-3 question at a kelas-4 chapter.
+- `stories` — satu teks cerita milik satu mapel + kelas (+ bab opsional). Pertanyaan anggota
+  menunjuk `story_id` dan menyimpan `story_position` sebagai urutan.
 
 The editor, the quiz and the CSV import speak Indonesian (`mapel, kelas, bab, tipe, soal, gambar,
 opsi_a…d, jawaban, pembahasan, aktif`); the tables keep English column names and store ids instead of
@@ -65,6 +68,26 @@ Rename once and every question follows, because questions point at ids.
 - Tick rows (or the header box) for bulk **Aktifkan / Nonaktifkan / Hapus**, also undoable.
 - Below 760 px the list becomes cards instead of a table.
 - Unchecked *Aktif* = draft, so half-written rows save without complaints.
+
+## Soal cerita (`index.html`, `quiz.html`)
+
+- **Buat soal cerita** di header membuka dialog khusus: isi mapel, kelas, bab (opsional) dan teks
+  cerita, lalu isi satu atau beberapa blok pertanyaan. Blok bisa ditambah, dihapus (kecuali yang
+  terakhir), dan digeser Naik/Turun. Satu switch **Tampilkan di latihan siswa** berlaku untuk
+  cerita dan semua pertanyaannya; mati berarti semuanya tersimpan sebagai draf.
+- Satu Simpan membuat cerita sekali lalu semua pertanyaan dengan urutan blok 1..N.
+- Di dialog soal biasa, bagian **Soal cerita (opsional)** menawarkan *Tanpa cerita*, cerita yang
+  sudah ada untuk mapel + kelas tersebut, atau *+ Cerita baru*. Memilih cerita yang ada mengunci
+  mapel, kelas, dan bab mengikuti cerita. Teks cerita bisa diubah dari anggota mana pun dan
+  berlaku untuk semua anggota. Isian **Pertanyaan ke-** default ke nomor terakhir + 1.
+- Baris daftar soal menampilkan `Soal cerita · pertanyaan 2`, dan kotak cari ikut mencocokkan teks
+  cerita. Duplikat soal anggota ikut cerita yang sama di nomor terakhir. Menghapus pertanyaan
+  tidak menghapus ceritanya; cerita tanpa pertanyaan tetap bisa dipilih lagi.
+- Kuis memilih cerita sebagai satu blok utuh: anggota selalu berurutan dan tidak diacak; blok yang
+  tidak muat di sisa jumlah dilewati, kecuali sesi masih kosong (maka blok diambil utuh dan total
+  bisa melebihi jumlah yang diminta). Urutan sesi: blok cerita, lalu soal lepas pilihan ganda,
+  lalu isian. Bacaan tampil di atas pertanyaan pada setiap anggota; review punya bagian lipat
+  **Bacaan**. **Ulangi semua** dan **Ulangi yang salah** menjaga blok tetap utuh dan berurutan.
 
 ## Quiz (`quiz.html`)
 
@@ -132,7 +155,7 @@ src/data/repository       repository implementations
 src/data/csv              CSV parse/export/template
 src/data/container.js     composition root: the only place that picks a provider
 src/features/shared       feedback store, RequireAuth, LoginForm, Topbar, Icon, ui helpers, styles
-src/features/manage       editor page: App, QuestionList/Row, QuestionEditor, CsvPanel
+src/features/manage       editor page: App, QuestionList/Row, QuestionEditor, StoryComposer, CsvPanel
 src/features/quiz         student page: App, QuizStart, QuizSession, QuizResult, HistoryList
 src/features/taxonomy     mapel & bab page: App, TaxonomyItem
 .github/workflows         build + deploy to GitHub Pages
@@ -186,6 +209,10 @@ value into the same JS.
 
 Offline use (service worker), the report-a-question button, and any server-side scoring are PRD
 v1.1/v2 items and are not implemented here.
+
+Soal cerita belum ikut ekspor/impor CSV: kolom `cerita` dan `urutan` belum ada, jadi anggota cerita
+yang diekspor keluar sebagai soal lepas saat diimpor kembali. Ini dicatat juga di komentar kode
+`src/data/csv/QuestionCsv.js`.
 
 ## Free plan limits to know
 

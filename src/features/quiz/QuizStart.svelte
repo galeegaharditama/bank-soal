@@ -46,11 +46,14 @@
     }
 
     const { total, pg, isian } = countByType(matching);
-    const stock = `${total} soal tersedia · ${pg} pilihan ganda · ${isian} isian`;
+    const storyCount = new Set(matching.filter((question) => question.storyId).map((question) => question.storyId)).size;
+    const storyPart = storyCount ? ` · ${storyCount} cerita` : '';
+    const storyNote = storyCount ? ' · cerita dipakai utuh, jumlah bisa melebihi permintaan' : '';
+    const stock = `${total} soal tersedia${storyPart} · ${pg} pilihan ganda · ${isian} isian`;
     const text =
       requested < 1
-        ? `${stock}. Isi jumlah soal minimal 1.`
-        : `${stock}, ${Math.min(requested, total)} akan dipakai`;
+        ? `${stock}. Isi jumlah soal minimal 1${storyNote}`
+        : `${stock}, ${Math.min(requested, total)} akan dipakai${storyNote}`;
     return { text, disabled: requested < 1, empty: false };
   });
 

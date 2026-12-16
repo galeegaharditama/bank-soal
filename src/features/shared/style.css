@@ -1153,6 +1153,93 @@ code { background: var(--tint); border-radius: 4px; padding: 1px 4px; font-size:
 }
 .review-image { max-width: 100%; border-radius: 8px; margin: 8px 0; }
 
+.review-story { margin: 0 0 4px; }
+.review-story summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.review-story-body {
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- quiz: story reading ---------- */
+
+.story-reading {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+}
+.story-reading-label {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.story-reading-body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- story composer ---------- */
+
+#story-form { display: flex; flex-direction: column; max-height: 90vh; }
+#story-add-question { min-height: 44px; }
+#story-form .toggle-row { margin: 0; }
+
+.story-block {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+
+.story-block legend {
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.story-block-head {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -4px 0 8px;
+}
+
+.story-block-head .ghost { min-height: 40px; }
+
+@media (max-width: 620px) {
+  .page-actions #new-question { grid-column: 1 / -1; grid-row: 1; }
+  .page-actions #new-story { grid-column: 1 / -1; grid-row: 2; }
+
+  #story-form { max-height: none; height: 100%; }
+  .story-block { padding: 12px; }
+  .story-block-head .ghost { min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #progress-fill { transition: none; }
   .switch input, .switch input::after { transition: none; }

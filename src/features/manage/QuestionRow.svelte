@@ -9,6 +9,11 @@
       question.subject,
       question.grade ? `Kelas ${question.grade}` : null,
       question.chapter,
+      question.storyId
+        ? question.storyPosition
+          ? `Soal cerita · pertanyaan ${question.storyPosition}`
+          : 'Soal cerita'
+        : null,
       TYPE_LABELS[question.type],
     ]
       .filter(Boolean)

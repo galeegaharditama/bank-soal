@@ -87,4 +87,13 @@ assert.equal(isCorrect(written, 'sebelas'), false, 'different number is wrong');
 assert.equal(isCorrect(written, 'dua kaki'), false, 'words are not parsed inside a sentence');
 assert.equal(isCorrect(createQuestion({ ...written, answer: '2' }), 'dua kaki'), false);
 
+// Story membership travels on the question entity.
+const member = createQuestion({ ...base, storyId: 'st1', storyPosition: '2', storyBody: '  Cerita.  ' });
+assert.equal(member.storyId, 'st1');
+assert.equal(member.storyPosition, 2, 'story position stored as a number');
+assert.equal(member.storyBody, 'Cerita.', 'story body is display text');
+assert.equal(createQuestion({ ...base, storyPosition: 0 }).storyPosition, null, 'position starts at 1');
+assert.equal(createQuestion({ ...base, storyPosition: 1.5 }).storyPosition, null, 'position must be whole');
+assert.equal(createQuestion(base).storyId, null, 'standalone question has no story');
+
 console.log('Question domain checks passed.');

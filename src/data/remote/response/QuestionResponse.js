@@ -18,11 +18,19 @@
  * @property {string} answer
  * @property {string|null} explanation
  * @property {boolean} active
+ * @property {string|null} storyId
+ * @property {number|null} storyPosition
+ * @property {string|null} storyBody
  * @property {string|null} updatedAt
  */
 
 /** @returns {QuestionResponse} */
-export const toQuestionResponse = (row = {}, subjectNames = new Map(), chapterNames = new Map()) => ({
+export const toQuestionResponse = (
+  row = {},
+  subjectNames = new Map(),
+  chapterNames = new Map(),
+  storyBodies = new Map()
+) => ({
   id: row.id ?? null,
   subjectId: row.subjectId ?? null,
   chapterId: row.chapterId ?? null,
@@ -39,5 +47,8 @@ export const toQuestionResponse = (row = {}, subjectNames = new Map(), chapterNa
   answer: row.answer ?? '',
   explanation: row.explanation ?? null,
   active: Boolean(row.active),
+  storyId: row.storyId ?? null,
+  storyPosition: row.storyPosition ?? null,
+  storyBody: row.storyId ? (storyBodies.get(row.storyId) ?? null) : null,
   updatedAt: row.updatedAt ?? null,
 });

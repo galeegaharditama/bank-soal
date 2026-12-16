@@ -11,18 +11,20 @@ export class RemoteQuestionDataSource extends IRemoteQuestionDataSource {
   }
 
   async list({ activeOnly = false } = {}) {
-    const [rows, subjects, chapters] = await Promise.all([
+    const [rows, subjects, chapters, stories] = await Promise.all([
       this.table.select(TABLE, {
         where: activeOnly ? { active: true } : {},
         order: [{ column: 'createdAt', ascending: false }],
       }),
       this.table.select('subjects'),
       this.table.select('chapters'),
+      this.table.select('stories'),
     ]);
 
     const subjectNames = new Map(subjects.map((subject) => [subject.id, subject.name]));
     const chapterNames = new Map(chapters.map((chapter) => [chapter.id, chapter.name]));
-    return rows.map((row) => toQuestionResponse(row, subjectNames, chapterNames));
+    const storyBodies = new Map(stories.map((story) => [story.id, story.body]));
+    return rows.map((row) => toQuestionResponse(row, subjectNames, chapterNames, storyBodies));
   }
 
   async create(row) {
@@ -66,11 +68,20 @@ export class RemoteQuestionDataSource extends IRemoteQuestionDataSource {
   }
 
   async latestUpdate() {
-    const [row] = await this.table.select(TABLE, {
-      where: { active: true },
-      order: [{ column: 'updatedAt', ascending: false }],
-      limit: 1,
-    });
-    return row?.updatedAt ?? null;
+    const [questionRows, storyRows] = await Promise.all([
+      this.table.select(TABLE, {
+        where: { active: true },
+        order: [{ column: 'updatedAt', ascending: false }],
+        limit: 1,
+      }),
+      this.table.select('stories', {
+        order: [{ column: 'updatedAt', ascending: false }],
+        limit: 1,
+      }),
+    ]);
+
+    const dates = [questionRows[0]?.updatedAt, storyRows[0]?.updatedAt].filter(Boolean);
+    if (!dates.length) return null;
+    return dates.reduce((latest, date) => (Date.parse(date) > Date.parse(latest) ? date : latest));
   }
 }

@@ -107,11 +107,18 @@
         currentQuestion.subject,
         `Kelas ${currentQuestion.grade}`,
         currentQuestion.chapter,
+        currentQuestion.storyId ? 'Soal cerita' : null,
         TYPE_LABELS[currentQuestion.type],
       ]
         .filter(Boolean)
         .join(' · ')}
     </p>
+    {#if currentQuestion.storyBody}
+      <section class="story-reading" aria-labelledby="story-reading-label">
+        <p class="story-reading-label" id="story-reading-label">Bacaan</p>
+        <p class="story-reading-body">{currentQuestion.storyBody}</p>
+      </section>
+    {/if}
     <p class="prompt">{currentQuestion.prompt}</p>
     {#if currentImageUrl}
       <img

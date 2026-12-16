@@ -1,18 +1,20 @@
 <script>
   import { GRADES } from '$lib/domain/model/question/Question.js';
   import { matchesFilter } from '$lib/domain/model/question/Selection.js';
-  import { questionRepository, taxonomyRepository } from '$lib/data/container.js';
+  import { questionRepository, storyRepository, taxonomyRepository } from '$lib/data/container.js';
   import { setStatus, showToast } from '../shared/feedback.svelte.js';
   import { unique } from '../shared/ui.js';
   import RequireAuth from '../shared/RequireAuth.svelte';
   import Icon from '../shared/Icon.svelte';
   import QuestionList from './QuestionList.svelte';
   import QuestionEditor from './QuestionEditor.svelte';
+  import StoryComposer from './StoryComposer.svelte';
   import CsvPanel from './CsvPanel.svelte';
 
   let allQuestions = $state([]);
   let subjects = $state([]);
   let chapters = $state([]);
+  let stories = $state([]);
   let selected = $state([]);
   let loading = $state(true);
 
@@ -22,6 +24,7 @@
 
   let selectAllBox = $state();
   let editor = $state();
+  let storyComposer = $state();
   let csvPanel = $state();
 
   const visibleQuestions = $derived(
@@ -62,15 +65,17 @@
     if (skeleton) loading = true;
 
     try {
-      const [questions, subjectList] = await Promise.all([
+      const [questions, subjectList, chapterList, storyList] = await Promise.all([
         questionRepository.list(),
         taxonomyRepository.listSubjects(),
+        taxonomyRepository.listChapters(),
+        storyRepository.list(),
       ]);
-      const chapterList = await taxonomyRepository.listChapters();
 
       allQuestions = questions;
       subjects = subjectList;
       chapters = chapterList;
+      stories = storyList;
       setStatus('');
 
       const names = unique(subjectList.map((subject) => subject.name).filter(Boolean));
@@ -87,6 +92,7 @@
 
   function handleSignedOut() {
     allQuestions = [];
+    stories = [];
     selected = [];
     loading = true;
   }
@@ -198,6 +204,7 @@
         <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal yang sedang tampil" onclick={() => csvPanel?.exportCsv(visibleQuestions)}>
           <Icon name="download" /> Ekspor
         </button>
+        <button type="button" id="new-story" class="secondary" onclick={() => storyComposer?.open()}><Icon name="plus" /> Buat soal cerita</button>
         <button type="button" id="new-question" class="primary" onclick={() => openEditor()}><Icon name="plus" /> Tambah soal</button>
       </div>
     </header>
@@ -266,7 +273,15 @@
       {/if}
     </section>
   </section>
-  <QuestionEditor bind:this={editor} {subjects} {chapters} onSaved={() => refresh()} />
+  <QuestionEditor
+    bind:this={editor}
+    {subjects}
+    {chapters}
+    {stories}
+    questions={allQuestions}
+    onSaved={() => refresh()}
+  />
+  <StoryComposer bind:this={storyComposer} {subjects} {chapters} onSaved={() => refresh()} />
   <CsvPanel
     bind:this={csvPanel}
     subjectFilter={subjectFilter}

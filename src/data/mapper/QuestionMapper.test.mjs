@@ -42,4 +42,20 @@ assert.equal(row.active, true);
 const newRow = toRow(toEntity({ ...response, id: null }));
 assert.equal('id' in newRow, false, 'a new question sends no id');
 
+const storyResponse = toQuestionResponse(
+  { id: 'q2', subjectId: 's1', grade: 3, prompt: 'Siapa?', answer: 'A', active: true, storyId: 'st1', storyPosition: 2 },
+  new Map(),
+  new Map(),
+  new Map([['st1', 'Kisah kancil.']])
+);
+const storyEntity = toEntity(storyResponse);
+assert.equal(storyEntity.storyId, 'st1');
+assert.equal(storyEntity.storyPosition, 2);
+assert.equal(storyEntity.storyBody, 'Kisah kancil.', 'response carries the joined story body');
+
+const storyRow = toRow(storyEntity);
+assert.equal(storyRow.storyId, 'st1');
+assert.equal(storyRow.storyPosition, 2);
+assert.equal('storyBody' in storyRow, false, 'story body is display-only, never written on the question');
+
 console.log('Question mapper checks passed.');

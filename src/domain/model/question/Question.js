@@ -17,6 +17,9 @@
  * @property {string} answer         jawaban: letter A-D for pg, text otherwise ('|' separates accepted answers)
  * @property {string|null} explanation pembahasan
  * @property {boolean} active        aktif
+ * @property {string|null} storyId       cerita induk (opsional)
+ * @property {number|null} storyPosition urutan dalam cerita, mulai 1
+ * @property {string|null} storyBody     teks cerita untuk tampilan, tidak ditulis ke soal
  */
 
 export const GRADES = [1, 2, 3, 4, 5, 6];
@@ -28,6 +31,11 @@ const optionalText = (value) => text(value) || null;
 const gradeOf = (value) => {
   const grade = Number(value);
   return GRADES.includes(grade) ? grade : null;
+};
+
+const positionOf = (value) => {
+  const position = Number(value);
+  return Number.isInteger(position) && position >= 1 ? position : null;
 };
 
 export function createQuestion(input = {}) {
@@ -48,6 +56,9 @@ export function createQuestion(input = {}) {
     answer: text(input.answer),
     explanation: optionalText(input.explanation),
     active: Boolean(input.active),
+    storyId: input.storyId ?? null,
+    storyPosition: positionOf(input.storyPosition),
+    storyBody: optionalText(input.storyBody),
   };
 }
 

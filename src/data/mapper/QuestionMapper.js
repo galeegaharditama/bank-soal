@@ -19,6 +19,9 @@ export const toEntity = (response) =>
     answer: response.answer,
     explanation: response.explanation,
     active: response.active,
+    storyId: response.storyId,
+    storyPosition: response.storyPosition,
+    storyBody: response.storyBody,
   });
 
 /** Domain entity -> logical row for a write. */
@@ -37,4 +40,6 @@ export const toRow = (question) => ({
   answer: question.answer || null,
   explanation: question.explanation,
   active: question.active,
+  storyId: question.storyId,
+  storyPosition: question.storyPosition,
 });

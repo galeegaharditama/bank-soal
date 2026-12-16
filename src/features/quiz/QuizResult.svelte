@@ -1,5 +1,5 @@
 <script>
-  import { groupByType, shuffle } from '$lib/domain/model/question/Selection.js';
+  import { arrangeForSession, shuffle } from '$lib/domain/model/question/Selection.js';
   import { isAnswered } from '$lib/domain/model/question/Answer.js';
   import { optionText } from '$lib/domain/model/question/Question.js';
 
@@ -48,12 +48,12 @@
 
   function repeatWrong() {
     if (!result) return;
-    onRepeat(groupByType(shuffle(wrongItems.map((item) => item.question))), result.filter);
+    onRepeat(arrangeForSession(shuffle(wrongItems.map((item) => item.question))), result.filter);
   }
 
   function repeatAll() {
     if (!result) return;
-    onRepeat(groupByType(shuffle(result.items.map((item) => item.question))), result.filter);
+    onRepeat(arrangeForSession(shuffle(result.items.map((item) => item.question))), result.filter);
   }
 </script>
 
@@ -112,6 +112,12 @@
               </span>
               <span class="muted">Soal {index + 1}</span>
             </p>
+            {#if question.storyBody}
+              <details class="review-story">
+                <summary>Bacaan</summary>
+                <p class="review-story-body">{question.storyBody}</p>
+              </details>
+            {/if}
             <p class="review-prompt">{question.prompt}</p>
             {#if imageUrl}
               <img
