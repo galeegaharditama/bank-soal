@@ -8,6 +8,7 @@
   import Icon from '../shared/Icon.svelte';
   import QuestionList from './QuestionList.svelte';
   import QuestionEditor from './QuestionEditor.svelte';
+  import CsvPanel from './CsvPanel.svelte';
 
   let allQuestions = $state([]);
   let subjects = $state([]);
@@ -21,6 +22,7 @@
 
   let selectAllBox = $state();
   let editor = $state();
+  let csvPanel = $state();
 
   const visibleQuestions = $derived(
     allQuestions.filter((question) =>
@@ -175,6 +177,13 @@
   function deleteSelected() {
     deleteQuestions(allQuestions.filter((question) => selected.includes(question.id)));
   }
+
+  function exportSelected() {
+    csvPanel?.exportCsv(
+      allQuestions.filter((question) => selected.includes(question.id)),
+      'terpilih'
+    );
+  }
 </script>
 
 <RequireAuth current="soal" onSignedIn={handleSignedIn} onSignedOut={handleSignedOut}>
@@ -185,8 +194,8 @@
         <span id="count" class="page-count">{countLabel}</span>
       </div>
       <div class="page-actions">
-        <button type="button" id="import-toggle" class="secondary"><Icon name="upload" /> Impor CSV</button>
-        <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal yang sedang tampil">
+        <button type="button" id="import-toggle" class="secondary" onclick={() => csvPanel?.openImport()}><Icon name="upload" /> Impor CSV</button>
+        <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal yang sedang tampil" onclick={() => csvPanel?.exportCsv(visibleQuestions)}>
           <Icon name="download" /> Ekspor
         </button>
         <button type="button" id="new-question" class="primary" onclick={() => openEditor()}><Icon name="plus" /> Tambah soal</button>
@@ -217,7 +226,7 @@
         <span id="bulk-count">{selectedCount} dipilih</span>
         <button type="button" id="bulk-activate" class="secondary" onclick={() => setManyActive(true)}>Aktifkan</button>
         <button type="button" id="bulk-deactivate" class="secondary" onclick={() => setManyActive(false)}>Nonaktifkan</button>
-        <button type="button" id="bulk-export" class="secondary">Ekspor</button>
+        <button type="button" id="bulk-export" class="secondary" onclick={exportSelected}>Ekspor</button>
         <button type="button" id="bulk-delete" class="danger" onclick={deleteSelected}>Hapus</button>
         <button type="button" id="bulk-clear" class="link" onclick={clearSelection}>Batal pilih</button>
       </div>
@@ -248,7 +257,7 @@
           <div class="row">
             {#if !filtering}
               <button type="button" id="empty-add" class="primary" onclick={() => openEditor()}><Icon name="plus" /> Tambah soal</button>
-              <button type="button" id="empty-import" class="secondary">Impor CSV</button>
+              <button type="button" id="empty-import" class="secondary" onclick={() => csvPanel?.openImport()}>Impor CSV</button>
             {:else}
               <button type="button" id="empty-clear" class="secondary" onclick={clearFilters}>Hapus filter</button>
             {/if}
@@ -258,4 +267,10 @@
     </section>
   </section>
   <QuestionEditor bind:this={editor} {subjects} {chapters} onSaved={() => refresh()} />
+  <CsvPanel
+    bind:this={csvPanel}
+    subjectFilter={subjectFilter}
+    gradeFilter={gradeFilter}
+    onImported={() => refresh()}
+  />
 </RequireAuth>
