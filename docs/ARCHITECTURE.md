@@ -6,39 +6,39 @@ lihat `docs/DESIGN.md`.
 
 ## Ringkasan
 
-Bank Soal SD adalah aplikasi statis tanpa build step:
+Bank Soal SD adalah aplikasi web statis tiga halaman yang dibangun dengan Svelte 5 dan Vite:
 
 - `index.html` untuk editor (login, CRUD soal, impor/ekspor CSV).
 - `quiz.html` untuk siswa (latihan, penilaian, pembahasan, riwayat lokal).
 - `taxonomy.html` untuk mengelola mapel dan bab.
 
-Aplikasi berjalan di browser sebagai ES module. Data disimpan di Supabase
-(Postgres, Auth, Storage). Tidak ada server aplikasi sendiri.
+Aplikasi berjalan di browser sebagai komponen Svelte. Data disimpan di Supabase
+(Postgres, Auth, Storage). Tidak ada server aplikasi sendiri dan tidak ada SSR.
 
 ## Tech stack
 
 | Bagian | Dipakai | Catatan |
 |---|---|---|
-| Bahasa | JavaScript (ES modules) | Tanpa TypeScript, tanpa transpiler |
-| Markup | HTML statis | Tiga halaman, path relatif |
+| Bahasa | JavaScript (ES modules) + komponen Svelte 5 | Tanpa TypeScript, tanpa SSR |
+| Markup | HTML entry + komponen `.svelte` | Tiga halaman, path relatif |
 | Styling | CSS biasa + custom properties | Token warna di `src/features/shared/style.css` |
 | Database | Supabase Postgres | Skema di `schema.sql`, RLS aktif |
 | Auth | Supabase Auth | Akun editor dibuat dari dashboard, pendaftaran publik dimatikan |
 | File | Supabase Storage | Bucket publik `question-images` |
-| SDK | `@supabase/supabase-js@2` via CDN ESM | Di-import hanya di folder provider |
-| Build | Tidak ada | Browser memuat file sumber langsung |
-| Dev server | `npx serve` | `npm run serve`, port 5173 |
-| Hosting | GitHub Pages | Situs statis, subfolder tetap aman |
-| Test | `node --test` + `node:assert/strict` | Tanpa dependency test |
-| Dependency | Tidak ada | `package.json` hanya berisi script |
+| SDK | `@supabase/supabase-js` dari npm | Di-import hanya di folder provider |
+| Framework | Svelte 5 (runes) + Vite 8 | Tanpa SvelteKit |
+| Build | `npm run build` | Output statis di `dist/` |
+| Dev server | `npm run dev` | Vite, port 5173; `npm run preview` untuk hasil build |
+| Hosting | GitHub Pages via GitHub Actions | Workflow `.github/workflows/deploy.yml` |
+| Test | `node --test` + `svelte-check` | Tanpa dependency test tambahan |
+| Dependency | npm + `package-lock.json` | `svelte`, `vite`, `@supabase/supabase-js` |
 
-Node yang dipakai untuk development: Node 24. Test memakai glob `src/**/*.test.mjs`,
-jadi butuh Node yang mendukung glob pada test runner.
+Node yang dipakai untuk development: Node 24 dengan npm. Test memakai glob `src/**/*.test.mjs`.
 
 ## Prinsip
 
 1. **Dependency rule.** `domain` tidak tahu I/O, DOM, atau Supabase. `data` mengimplementasi
-   kontrak domain. `features` hanya mengatur DOM dan memanggil kontrak.
+   kontrak domain. `features` adalah komponen Svelte yang merender UI dan memanggil kontrak.
 2. **Interface dulu.** Setiap repository, data source, dan gateway punya kontrak `I*`.
    Implementasi dipilih di satu composition root.
 3. **Satu tanggung jawab per file.** Mapper hanya memetakan, datasource hanya mengambil data,
@@ -52,7 +52,7 @@ jadi butuh Node yang mendukung glob pada test runner.
 
 ```mermaid
 flowchart LR
-  F[features<br/>DOM + interaksi] --> C[data/container.js<br/>composition root]
+  F[features<br/>komponen Svelte] --> C[data/container.js<br/>composition root]
   C --> R[data/repository<br/>implementasi kontrak]
   R --> M[data/mapper<br/>response ke entity]
   R --> DS[data/datasource<br/>kontrak sumber data]
@@ -78,6 +78,9 @@ import SDK di `features` maupun `domain`.
 ## Struktur folder
 
 ```
+index.html, quiz.html, taxonomy.html   entry Vite
+vite.config.js, svelte.config.js, jsconfig.json
+.github/workflows/deploy.yml           build + deploy Pages
 src/
   domain/
     model/
@@ -138,26 +141,38 @@ src/
       CsvTemplate.js
     container.js                  perakitan dependency
   features/
-    shared/ui.js                  $, setStatus, toast, download, select, tanggal
-    shared/authView.js            login/logout satu kali untuk dua halaman
-    shared/style.css
+    shared/
+      ui.js                       TYPE_LABELS, unique, tanggal, downloadText
+      feedback.svelte.js          state status + toast
+      RequireAuth.svelte          gate login, topbar, status, toast
+      LoginForm.svelte
+      Topbar.svelte
+      StatusBar.svelte
+      Toast.svelte
+      Icon.svelte
+      style.css
     manage/                       halaman editor
-      index.js
-      questionRow.js
-      questionEditor.js
-      csvPanel.js
+      main.js                     entry Vite, mount App
+      App.svelte                  state daftar, filter, bulk, aksi
+      QuestionList.svelte
+      QuestionRow.svelte
+      QuestionEditor.svelte
+      CsvPanel.svelte
     quiz/                         halaman siswa
-      index.js
-      startView.js
-      sessionView.js
-      resultView.js
-      historyView.js
+      main.js
+      App.svelte                  boot, view, simpan riwayat
+      QuizStart.svelte
+      HistoryList.svelte
+      QuizSession.svelte
+      QuizResult.svelte
     taxonomy/                     halaman mapel & bab
-      index.js
-      listItem.js
+      main.js
+      App.svelte
+      TaxonomyItem.svelte
 ```
 
-Test diletakkan di samping file yang diuji dengan akhiran `*.test.mjs`.
+Test diletakkan di samping file yang diuji dengan akhiran `*.test.mjs`. Alias `$lib` di Vite
+menunjuk ke `src/`.
 
 ## Alur baca dan tulis
 
@@ -259,29 +274,31 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 
 ### Editor (`features/manage`)
 
-1. `boot` memeriksa `isBackendConfigured`, lalu `authRepository.currentUser()`.
-2. Login ditangani `mountAuth`; sesi tersimpan oleh Supabase.
-3. `refresh` mengambil semua soal + mapel + bab, lalu merender filter, daftar, dan isi
-   dropdown editor.
-4. `questionEditor` menangani dialog tambah/edit/duplikat, validasi, upload gambar,
+1. `RequireAuth` memeriksa `isBackendConfigured`, lalu `authRepository.currentUser()`.
+2. Login ditangani `LoginForm`; sesi tersimpan oleh Supabase.
+3. Setelah login, `App.svelte` memuat semua soal + mapel + bab lewat `refresh`, lalu merender
+   filter, daftar, dan isi dropdown editor.
+4. `QuestionEditor.svelte` menangani dialog tambah/edit/duplikat, validasi, upload gambar,
    dan dirty check sebelum menutup.
-5. `questionRow` hanya merender satu baris; semua aksi diberikan dari `index.js`.
-6. `csvPanel` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan ekspor.
-7. Bulk aktif/nonaktif/hapus serta undo ada di `index.js` karena mengubah state halaman.
+5. `QuestionList.svelte` dan `QuestionRow.svelte` merender baris; semua aksi diberikan dari
+   `App.svelte`.
+6. `CsvPanel.svelte` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan ekspor.
+7. Bulk aktif/nonaktif/hapus serta undo ada di `App.svelte` karena mengubah state halaman.
 
 ### Kuis (`features/quiz`)
 
-1. `boot` mengambil soal aktif dan `latestUpdate`.
-2. `startView` mengisi filter mapel/kelas/bab, jumlah soal, dan ketersediaan.
-3. `sessionView` memiliki state sesi (jawaban, indeks), navigasi, dan konfirmasi keluar.
-4. `finish` menilai dengan `isCorrect`, menyimpan riwayat, lalu `resultView` menampilkan
-   skor dan pembahasan.
-5. `historyView` membaca 5 sesi terakhir dari localStorage.
+1. `App.svelte` memuat soal aktif dan `latestUpdate` saat mount.
+2. `QuizStart.svelte` mengisi filter mapel/kelas/bab, jumlah soal, dan ketersediaan.
+   `HistoryList.svelte` membaca 5 sesi terakhir dari localStorage.
+3. `QuizSession.svelte` memiliki state sesi (jawaban, indeks), navigasi, konfirmasi keluar, dan
+   penjaga `beforeunload`.
+4. Saat selesai, `QuizSession` menilai dengan `isCorrect`; `App.svelte` menyimpan riwayat lalu
+   `QuizResult.svelte` menampilkan skor dan pembahasan.
 
 ### Mapel & Bab (`features/taxonomy`)
 
-1. `loadAll` mengambil mapel, mengisi filter, lalu mengambil bab untuk mapel + kelas terpilih.
-2. `listItem` menangani rename inline. Enter menyimpan, Escape/blur membatalkan.
+1. `App.svelte` memuat mapel, mengisi filter, lalu mengambil bab untuk mapel + kelas terpilih.
+2. `TaxonomyItem.svelte` menangani rename inline. Enter menyimpan, Escape/blur membatalkan.
 3. Rename yang gagal mengembalikan tombol baris (bug lama sudah diperbaiki).
 4. Hapus mapel/bab ditolak jika masih dipakai soal; jumlahnya dihitung lewat
    `questionRepository.count`.
@@ -303,14 +320,16 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 
 - Error tabel provider diterjemahkan di `data/remote/errors.js` sebelum keluar dari gateway.
   Contoh: `23505` menjadi "Nama itu sudah dipakai."
-- UI menampilkan `error.message` lewat `setStatus`. UI tidak pernah melihat kode Postgres.
+- UI menampilkan `error.message` lewat `setStatus` dan `showToast` di `feedback.svelte.js`;
+  `StatusBar` dan `Toast` merender state itu. UI tidak pernah melihat kode Postgres.
 - Error jaringan pada boot menampilkan tombol "Coba lagi" yang memanggil ulang boot.
 - Operasi yang gagal tidak mengubah state lokal; misalnya toggle aktif dikembalikan ke nilai
   sebelumnya.
 
 ## Testing
 
-`npm run check` menjalankan semua test:
+`npm run check` menjalankan semua test domain dan data. `npm run check:svelte` menjalankan
+`svelte-check` untuk komponen dan JSDoc. `npm run build` memastikan bundle Vite dapat dibuat.
 
 | File | Yang dijaga |
 |---|---|
@@ -326,8 +345,8 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 `RepositoryIntegration.test.mjs` memakai `MemoryTable` yang mengimplementasi
 `IRemoteTableGateway`, jadi seluruh data path bisa diuji tanpa jaringan atau Supabase.
 
-Yang tidak tercakup test otomatis: interaksi DOM, RLS Supabase, dan alur tulis ke Supabase
-sungguhan. Itu perlu diverifikasi manual lewat browser setelah login.
+Yang tidak tercakup test otomatis: interaksi komponen Svelte di browser, RLS Supabase, dan alur
+tulis ke Supabase sungguhan. Itu perlu diverifikasi manual lewat browser setelah login.
 
 ## Mengganti provider
 
@@ -350,26 +369,28 @@ dukungan count, dan penanganan timestamp server.
 4. Tambah response, remote data source, dan mapper bila perlu.
 5. Implementasi repository di `data/repository/{fitur}/`.
 6. Rakit di `data/container.js`.
-7. Buat modul di `features/{fitur}/`; state halaman tetap di `index.js`.
+7. Buat fitur di `features/{fitur}/`; state lintas view tetap di `App.svelte`, state view di komponennya.
 8. Tambah test untuk aturan dan alur data.
 
 ## Konvensi kode
 
 - Nama variabel, fungsi, file, dan tabel: bahasa Inggris. Teks UI: bahasa Indonesia.
-- Import antar-file project memakai path relatif dan ekstensi `.js`. Hanya SDK provider
-  yang boleh memakai URL CDN.
-- Gunakan named export, bukan default export.
+- Import antar-file project memakai path relatif atau alias `$lib` (Vite) dengan ekstensi `.js`
+  untuk modul JavaScript.
+- Helper JavaScript memakai named export; komponen Svelte berada di file `.svelte`.
 - Satu file satu peran. Kalau sebuah file mulai mengurus lebih dari satu hal, pecah.
 - Jangan mengimpor SDK provider di luar `data/remote/util/provider/`.
 - Jangan memanggil `new *Repository` di view; gunakan instance dari `container.js`.
-- State yang dipakai lintas view (daftar soal editor, pilihan bulk) tinggal di
-  `features/*/index.js`. State milik satu view (sesi kuis, filter hasil) boleh tinggal di
-  modul view itu sendiri.
+- State yang dipakai lintas view (daftar soal editor, pilihan bulk) tinggal di `App.svelte`.
+  State milik satu view (sesi kuis, filter hasil) boleh tinggal di komponen view itu sendiri.
+- Ikon memakai `Icon.svelte`; status dan toast memakai `feedback.svelte.js`.
+- Tidak ada SvelteKit atau SSR; semua rendering terjadi di browser.
 - Komentar hanya untuk "kenapa", bukan "apa".
 
 ## Batasan versi ini
 
 - Satu provider aktif pada satu waktu. Tidak ada pemilihan provider saat runtime.
+- Tidak ada SSR atau server; situs statis hasil `npm run build`.
 - Belum ada cache offline atau service worker.
 - Skor hanya dihitung di browser; belum ada penilaian server-side.
 - Impor ulang file yang sama akan membuat duplikat; belum ada deduplikasi.

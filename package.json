@@ -6,8 +6,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "node --test \"src/**/*.test.mjs\"",
-    "check:svelte": "svelte-check --tsconfig ./jsconfig.json",
-    "serve": "npx --yes serve . -l 5173"
+    "check:svelte": "svelte-check --tsconfig ./jsconfig.json"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

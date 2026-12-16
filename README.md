@@ -18,8 +18,9 @@ one free flow (skip, back, number strip), corrections only at the end, 5/10/20 q
    of that page and the **publishable key** (`sb_publishable_…`) into
    `src/data/remote/util/provider/supabase/config.js`.
    The secret key (`sb_secret_…`) never goes in this file — it bypasses row level security.
-5. Serve the folder: `npm run serve` → http://localhost:5173.
-   ES modules do not load from `file://`, so opening the HTML by double-click will not work.
+5. Install dependencies and start the dev server: `npm install`, then `npm run dev` → http://localhost:5173.
+   `npm run build` writes the static site to `dist/`, and `npm run preview` serves that build.
+   Opening the HTML by double-click still will not work; use the dev server or preview.
 
 ## Data model
 
@@ -130,10 +131,11 @@ src/data/mapper           response <-> domain entity
 src/data/repository       repository implementations
 src/data/csv              CSV parse/export/template
 src/data/container.js     composition root: the only place that picks a provider
-src/features/shared       DOM helpers, status/toast/download, auth view
-src/features/manage       editor page (list, editor dialog, CSV panel)
-src/features/quiz         student page (start, session, result, history)
-src/features/taxonomy     mapel & bab page
+src/features/shared       feedback store, RequireAuth, LoginForm, Topbar, Icon, ui helpers, styles
+src/features/manage       editor page: App, QuestionList/Row, QuestionEditor, CsvPanel
+src/features/quiz         student page: App, QuizStart, QuizSession, QuizResult, HistoryList
+src/features/taxonomy     mapel & bab page: App, TaxonomyItem
+.github/workflows         build + deploy to GitHub Pages
 ```
 
 Dependencies point inward: `features` -> `domain` contracts, and only
@@ -144,13 +146,15 @@ under `src/data/remote/util/provider/` implementing the gateways, then change on
 Tech stack, layer rules, data flow, and the provider swap guide are in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-No build step, no framework, no dependency to install.
+The UI is Svelte 5 built with Vite. The domain and data layers stay framework-free; GitHub Pages
+serves the static `dist/` output.
 
 ## Checks
 
 `npm run check` runs every `*.test.mjs` under `src`: domain rules, answer matching, taxonomy
 planning, CSV round-trip, mapper, and the interface contract tests (a repository or data source
-that misses a method fails).
+that misses a method fails). `npm run check:svelte` checks the Svelte components, and
+`npm run build` verifies the production bundle.
 
 ## Publish (GitHub Pages, free)
 
@@ -165,9 +169,10 @@ the repository holds code only — the questions stay in Supabase.
    git push -u origin main
    ```
 
-3. Repository → Settings → Pages → Source: **Deploy from a branch** → `main` / `/ (root)` → Save.
-4. After a minute: `https://<your-username>.github.io/<repo>/` and `/quiz.html`.
-   Every path in the app is relative, so the subfolder URL works without changes.
+3. Repository → Settings → Pages → Source: **GitHub Actions**. The workflow in
+   `.github/workflows/deploy.yml` builds `dist/` on every push to `main` and deploys it.
+4. After the workflow finishes: `https://<your-username>.github.io/<repo>/` and `/quiz.html`.
+   Vite uses `base: './'`, so every asset path stays relative and the subfolder URL works without changes.
 
 ### About the key in the provider config
 

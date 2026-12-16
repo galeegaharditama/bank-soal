@@ -106,8 +106,7 @@ Bobot maksimal 600; tidak ada 700 ke atas.
 ## 4. Ikon
 
 - Satu set inline SVG, viewBox 24, ukuran 18 px, stroke 1.75, `aria-hidden="true"`.
-- Ikon statis ditandai `data-icon="..."` lalu diisi oleh `hydrateIcons()` di `ui.js`.
-  Ikon dinamis memakai `createIcon(name)`.
+- Ikon dirender oleh komponen `Icon.svelte` dengan prop `name`.
 - Ikon yang tersedia: `plus`, `search`, `upload`, `download`, `more`, `x`.
 - Tombol dengan ikon tetap punya label teks. Tombol ikon saja wajib `aria-label` dan
   target 40 px (44 px di HP).
