@@ -3,11 +3,10 @@
   import { matchesFilter } from '$lib/domain/model/question/Selection.js';
   import { questionRepository, taxonomyRepository } from '$lib/data/container.js';
   import { setStatus, showToast } from '../shared/feedback.svelte.js';
-  import { TYPE_LABELS, unique } from '../shared/ui.js';
+  import { unique } from '../shared/ui.js';
   import RequireAuth from '../shared/RequireAuth.svelte';
   import Icon from '../shared/Icon.svelte';
-
-  const SKELETON_ROWS = [0, 1, 2, 3];
+  import QuestionList from './QuestionList.svelte';
 
   let allQuestions = $state([]);
   let subjects = $state([]);
@@ -88,11 +87,11 @@
     loading = true;
   }
 
-  function toggleSelected(id, checked) {
+  function toggleSelected(question, checked) {
     if (checked) {
-      if (!selected.includes(id)) selected = [...selected, id];
+      if (!selected.includes(question.id)) selected = [...selected, question.id];
     } else {
-      selected = selected.filter((item) => item !== id);
+      selected = selected.filter((id) => id !== question.id);
     }
   }
 
@@ -108,6 +107,12 @@
     query = '';
     subjectFilter = '';
     gradeFilter = '';
+  }
+
+  function openEditor() {}
+
+  function deleteQuestion(question) {
+    deleteQuestions([question]);
   }
 
   async function setQuestionActive(question, toggle) {
@@ -166,21 +171,6 @@
   function deleteSelected() {
     deleteQuestions(allQuestions.filter((question) => selected.includes(question.id)));
   }
-
-  function closeMenu(event) {
-    event.currentTarget.closest('details').open = false;
-  }
-
-  function rowMeta(question) {
-    return [
-      question.subject,
-      question.grade ? `Kelas ${question.grade}` : null,
-      question.chapter,
-      TYPE_LABELS[question.type],
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
 </script>
 
 <RequireAuth current="soal" onSignedIn={handleSignedIn} onSignedOut={handleSignedOut}>
@@ -195,7 +185,7 @@
         <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal yang sedang tampil">
           <Icon name="download" /> Ekspor
         </button>
-        <button type="button" id="new-question" class="primary"><Icon name="plus" /> Tambah soal</button>
+        <button type="button" id="new-question" class="primary" onclick={() => openEditor()}><Icon name="plus" /> Tambah soal</button>
       </div>
     </header>
 
@@ -235,61 +225,15 @@
           <input type="checkbox" bind:this={selectAllBox} checked={allSelected} onchange={toggleAll} /> Pilih semua
         </label>
       </div>
-      <div id="question-list" aria-busy={loading ? 'true' : undefined}>
-        {#if loading}
-          {#each SKELETON_ROWS as row (row)}
-            <div class="skeleton-row"><i></i><i></i></div>
-          {/each}
-        {:else}
-          {#each visibleQuestions as question (question.id)}
-            <div class="question-row" class:picked={selected.includes(question.id)}>
-              <label class="cell-check">
-                <input
-                  type="checkbox"
-                  aria-label={`Pilih soal: ${question.prompt ?? ''}`}
-                  checked={selected.includes(question.id)}
-                  onchange={(event) => toggleSelected(question.id, event.currentTarget.checked)}
-                />
-              </label>
-              <div class="cell-main">
-                <div class="cell-soal">{question.prompt || '—'}</div>
-                <div class="cell-meta">{rowMeta(question)}</div>
-              </div>
-              <div class="cell-status">
-                <label class="switch">
-                  <input
-                    type="checkbox"
-                    aria-label={`Tayangkan soal: ${question.prompt ?? ''}`}
-                    checked={question.active}
-                    onchange={(event) => setQuestionActive(question, event.currentTarget)}
-                  />
-                  <span class="switch-text">{question.active ? 'Aktif' : 'Draf'}</span>
-                </label>
-              </div>
-              <div class="cell-actions">
-                <details class="menu">
-                  <summary aria-label={`Aksi untuk soal: ${question.prompt ?? ''}`}><Icon name="more" /></summary>
-                  <div class="menu-panel">
-                    <button type="button" class="ghost" aria-label={`Edit soal: ${question.prompt ?? ''}`} onclick={closeMenu}>Edit</button>
-                    <button type="button" class="ghost" aria-label={`Duplikat soal: ${question.prompt ?? ''}`} onclick={closeMenu}>Duplikat</button>
-                    <button
-                      type="button"
-                      class="ghost danger"
-                      aria-label={`Hapus soal: ${question.prompt ?? ''}`}
-                      onclick={(event) => {
-                        closeMenu(event);
-                        deleteQuestions([question]);
-                      }}
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                </details>
-              </div>
-            </div>
-          {/each}
-        {/if}
-      </div>
+      <QuestionList
+        questions={visibleQuestions}
+        {selected}
+        {loading}
+        onToggleSelected={toggleSelected}
+        onOpen={openEditor}
+        onDelete={deleteQuestion}
+        onToggleActive={setQuestionActive}
+      />
       {#if !loading && visibleQuestions.length === 0}
         <div id="empty-state" class="empty-state">
           <p id="empty-text">
@@ -299,7 +243,7 @@
           </p>
           <div class="row">
             {#if !filtering}
-              <button type="button" id="empty-add" class="primary"><Icon name="plus" /> Tambah soal</button>
+              <button type="button" id="empty-add" class="primary" onclick={() => openEditor()}><Icon name="plus" /> Tambah soal</button>
               <button type="button" id="empty-import" class="secondary">Impor CSV</button>
             {:else}
               <button type="button" id="empty-clear" class="secondary" onclick={clearFilters}>Hapus filter</button>
