@@ -7,7 +7,7 @@
   import StatusBar from './StatusBar.svelte';
   import Toast from './Toast.svelte';
 
-  let { current = 'soal', children, onSignedOut } = $props();
+  let { current = 'soal', children, onSignedIn, onSignedOut } = $props();
 
   let user = $state(null);
   let loading = $state(true);
@@ -22,10 +22,13 @@
 
     user = await authRepository.currentUser().catch(() => null);
     loading = false;
+    if (user) onSignedIn?.();
   });
 
   async function handleSignedIn() {
-    user = await authRepository.currentUser().catch(() => null);
+    const nextUser = await authRepository.currentUser().catch(() => null);
+    user = nextUser;
+    if (nextUser) onSignedIn?.();
   }
 
   async function handleSignOut() {
