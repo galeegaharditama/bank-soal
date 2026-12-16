@@ -1,4 +1,5 @@
 import { createQuestion, validateQuestion } from '../../domain/model/question/Question.js';
+import { nameKey } from '../../domain/model/taxonomy/Taxonomy.js';
 import { normalizeHeader, parseCsv } from './CsvParser.js';
 
 /** Header aliases, so an existing sheet works without renaming columns. */
@@ -6,6 +7,8 @@ const ALIASES = {
   mapel: ['mapel', 'mata_pelajaran', 'subject'],
   kelas: ['kelas', 'grade'],
   bab: ['bab', 'chapter'],
+  cerita: ['cerita', 'teks_cerita', 'story'],
+  urutan: ['urutan', 'posisi', 'story_position'],
   tipe: ['tipe', 'type'],
   soal: ['soal', 'pertanyaan', 'prompt'],
   gambar: ['gambar', 'image', 'image_path'],
@@ -18,10 +21,9 @@ const ALIASES = {
   aktif: ['aktif', 'active'],
 };
 
-// shortcut: ekspor/impor CSV belum membawa cerita; pertanyaan anggota keluar sebagai soal lepas, tambahkan kolom cerita + urutan saat CSV cerita dikerjakan.
 /** One header for export and for the downloadable template. */
 export const CSV_COLUMNS = [
-  'mapel', 'kelas', 'bab', 'tipe', 'soal', 'gambar',
+  'mapel', 'kelas', 'bab', 'cerita', 'urutan', 'tipe', 'soal', 'gambar',
   'opsi_a', 'opsi_b', 'opsi_c', 'opsi_d', 'jawaban', 'pembahasan', 'aktif',
 ];
 
@@ -35,10 +37,13 @@ export function questionsToCsv(questions) {
   const lines = [CSV_COLUMNS.map(quote).join(';')];
 
   for (const question of questions) {
+    const hasStory = Boolean(question.storyBody);
     lines.push([
       question.subject,
       question.grade ?? '',
       question.chapter ?? '',
+      hasStory ? question.storyBody : '',
+      hasStory ? (question.storyPosition ?? '') : '',
       question.type,
       question.prompt,
       question.imagePath ?? '',
@@ -110,10 +115,15 @@ export function rowsToQuestions(text) {
       return;
     }
 
+    const storyText = value('cerita');
+    const orderText = value('urutan');
+
     const question = createQuestion({
       subject: value('mapel'),
       grade: value('kelas'),
       chapter: value('bab'),
+      storyBody: storyText || null,
+      storyPosition: orderText || null,
       type,
       prompt: value('soal'),
       imagePath: value('gambar') || null,
@@ -127,9 +137,67 @@ export function rowsToQuestions(text) {
     });
 
     const errors = validateQuestion(question);
+
+    if (storyText || orderText) {
+      if (!storyText) errors.push('Cerita wajib diisi jika urutan diisi.');
+      if (!orderText) errors.push('Urutan wajib diisi untuk soal cerita.');
+      else if (!question.storyPosition) errors.push('Urutan harus bilangan bulat mulai 1.');
+      if (!question.subject && !errors.includes('Mapel wajib dipilih.')) {
+        errors.push('Mapel wajib dipilih untuk soal cerita.');
+      }
+      if (!question.grade && !errors.includes('Kelas harus 1 sampai 6.')) {
+        errors.push('Kelas harus 1 sampai 6 untuk soal cerita.');
+      }
+    }
+
     if (errors.length) rejected.push({ line, errors, prompt: question.prompt });
     else questions.push(question);
   });
 
   return { questions, rejected };
+}
+
+/**
+ * Group imported questions that carry a story into one story per
+ * mapel + kelas + bab + teks cerita. Members are ordered by `urutan`, then row order.
+ * Pure: callers create the stories and hand back `storyId` for each member.
+ * @returns {{ subjectId: string|null, chapterId: string|null, grade: number|null, body: string, questions: import('../../domain/model/question/Question.js').Question[] }[]}
+ */
+export function groupStoryRows(questions) {
+  const groups = [];
+  const byKey = new Map();
+
+  questions.forEach((question, index) => {
+    if (!question.storyBody) return;
+
+    const subjectKey = question.subjectId ? `id:${question.subjectId}` : `name:${nameKey(question.subject)}`;
+    const chapterPart = question.chapterId
+      ? `id:${question.chapterId}`
+      : `name:${nameKey(question.chapter ?? '')}`;
+    const key = [subjectKey, question.grade ?? '', chapterPart, nameKey(question.storyBody)].join('|');
+
+    let group = byKey.get(key);
+    if (!group) {
+      group = {
+        subjectId: question.subjectId ?? null,
+        chapterId: question.chapterId ?? null,
+        grade: question.grade ?? null,
+        body: question.storyBody,
+        entries: [],
+      };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.entries.push({ question, index });
+  });
+
+  return groups.map(({ entries, ...group }) => ({
+    ...group,
+    questions: entries
+      .sort(
+        (a, b) =>
+          (a.question.storyPosition ?? 0) - (b.question.storyPosition ?? 0) || a.index - b.index
+      )
+      .map((entry) => entry.question),
+  }));
 }

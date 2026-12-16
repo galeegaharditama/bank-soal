@@ -303,6 +303,9 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 6. `QuestionList.svelte` dan `QuestionRow.svelte` merender baris; semua aksi diberikan dari
    `App.svelte`. Baris anggota cerita menandai `Soal cerita · pertanyaan <nomor>`.
 7. `CsvPanel.svelte` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan ekspor.
+   Untuk baris bercerita, preview menyebut jumlah cerita yang akan dibuat; saat impor,
+   `groupStoryRows` mengelompokkan baris, `storyRepository.create` membuat tiap cerita, lalu
+   `storyId` ditempel ke anggotanya sebelum `questionRepository.createMany`.
 8. Bulk aktif/nonaktif/hapus serta undo ada di `App.svelte` karena mengubah state halaman.
    Undo memakai `createMany` dengan entity soal lengkap sehingga keanggotaan cerita ikut kembali.
 
@@ -334,12 +337,20 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
   dan BOM.
 - Import: `QuestionCsv.rowsToQuestions` memetakan header (Indonesia atau alias Inggris),
   membuat entity, lalu memvalidasi dengan aturan yang sama seperti editor.
-- Preview impor memakai `taxonomyRepository.plan`; eksekusi memakai `ensure`, lalu
-  `questionRepository.createMany`.
+- Cerita di CSV: kolom `cerita` berisi teks cerita (diulang di tiap baris anggota) dan `urutan`
+  berisi bilangan bulat mulai 1. Baris dengan keduanya kosong menjadi soal lepas. Baris yang
+  hanya mengisi salah satu, atau `urutan` tidak valid, ditolak. Untuk baris draf bercerita,
+  mapel dan kelas tetap wajib karena cerita butuh scope.
+- `groupStoryRows(questions)` (murni) mengelompokkan anggota berdasarkan mapel + kelas + bab +
+  teks cerita (case-insensitive, `nameKey`), lalu mengurutkan anggota menurut `urutan` dan
+  urutan baris. Satu kelompok = satu baris `stories` baru saat impor.
+- Preview impor memakai `taxonomyRepository.plan`; eksekusi memakai `ensure`, membuat cerita
+  lewat `storyRepository.create`, lalu `questionRepository.createMany`.
 - Ekspor: `questionsToCsv` memakai titik koma dan BOM agar Excel locale Indonesia membuka
-  kolom dengan benar. Hasil ekspor bisa diimpor kembali tanpa perubahan.
+  kolom dengan benar. Anggota cerita menulis `storyBody` di `cerita` dan `storyPosition` di
+  `urutan`; soal lepas mengosongkan keduanya. Hasil ekspor bisa diimpor kembali tanpa perubahan.
 - Template: `CsvTemplate.buildTemplateCsv`, header diambil dari `CSV_COLUMNS` supaya tidak
-  pernah berbeda dengan ekspor.
+  pernah berbeda dengan ekspor. Contohnya termasuk dua baris satu cerita.
 
 ## Error handling
 
@@ -364,7 +375,7 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 | `data/mapper/StoryMapper.test.mjs` | pemetaan response cerita <-> entity <-> row |
 | `domain/model/taxonomy/Taxonomy.test.mjs` | normalisasi nama dan key |
 | `domain/model/taxonomy/TaxonomyPlan.test.mjs` | rencana impor, duplikat, case |
-| `data/csv/QuestionCsv.test.mjs` | parser, impor, ekspor, round-trip template |
+| `data/csv/QuestionCsv.test.mjs` | parser, impor, ekspor, round-trip, kolom cerita + pengelompokan |
 | `data/mapper/QuestionMapper.test.mjs` | response ke entity dan entity ke row |
 | `data/contracts.test.mjs` | semua method `I*` di-override |
 | `data/repository/RepositoryIntegration.test.mjs` | alur CRUD + impor dengan gateway in-memory |
@@ -420,8 +431,7 @@ dukungan count, dan penanganan timestamp server.
 - Tidak ada SSR atau server; situs statis hasil `npm run build`.
 - Belum ada cache offline atau service worker.
 - Skor hanya dihitung di browser; belum ada penilaian server-side.
-- Impor ulang file yang sama akan membuat duplikat; belum ada deduplikasi.
-- Ekspor/impor CSV belum membawa cerita dan urutan anggota; pertanyaan anggota menjadi soal lepas.
+- Impor ulang file yang sama akan membuat duplikat soal dan cerita; belum ada deduplikasi.
 - Riwayat latihan hanya di perangkat itu, maksimal 20 entri.
 - Belum ada fitur lapor soal.
 

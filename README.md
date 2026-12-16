@@ -88,6 +88,8 @@ Rename once and every question follows, because questions point at ids.
   bisa melebihi jumlah yang diminta). Urutan sesi: blok cerita, lalu soal lepas pilihan ganda,
   lalu isian. Bacaan tampil di atas pertanyaan pada setiap anggota; review punya bagian lipat
   **Bacaan**. **Ulangi semua** dan **Ulangi yang salah** menjaga blok tetap utuh dan berurutan.
+- Ekspor dan impor CSV membawa keanggotaan cerita lewat kolom `cerita` dan `urutan` (lihat bagian
+  CSV di bawah).
 
 ## Quiz (`quiz.html`)
 
@@ -110,24 +112,32 @@ Rename once and every question follows, because questions point at ids.
 ## Import many questions (CSV)
 
 In the editor, **Impor CSV** → **Unduh template** gives you a ready-to-fill file (header plus one
-`pg` and one `isian` example, both saved as drafts). Then choose the file → **Periksa file**.
-Nothing is written until you press **Impor N soal**, and every rejected row is listed with its line
-number and the reason. `sample-import.csv` in this folder is another working example.
+`pg` and one `isian` example, plus a two-row story example, all saved as drafts). Then choose the
+file → **Periksa file**. Nothing is written until you press **Impor N soal**, and every rejected row
+is listed with its line number and the reason. `sample-import.csv` in this folder is another working
+example.
 
 - Export the sheet as CSV: **File → Download → Comma-separated values** (Excel in Indonesian locale
   may save `;` instead of `,` — both work).
 - Headers may be Indonesian (`mapel`, `kelas`, `soal`, …) or English (`subject`, `grade`, `prompt`, …).
-  `mapel` and `soal` are required; `mapel, kelas, bab, tipe, soal, gambar, opsi_a…opsi_d, jawaban,
-  pembahasan, aktif` is the full set. Common aliases (`Mata Pelajaran`, `Type`, `Answer`, …) work too.
+  `mapel` and `soal` are required; `mapel, kelas, bab, cerita, urutan, tipe, soal, gambar,
+  opsi_a…opsi_d, jawaban, pembahasan, aktif` is the full set. Common aliases (`Mata Pelajaran`,
+  `Type`, `Answer`, `Story`, `Urutan`, …) work too.
+- `cerita` and `urutan` mark a story member: paste the shared story text in `cerita` on every member
+  row and give each row its integer `urutan` (starting at 1). Rows with the same mapel + kelas + bab +
+  story text become one new story; members are ordered by `urutan`. Leave both columns empty for a
+  standalone question. A story row without mapel, kelas, a valid `urutan`, or with `urutan` but no
+  `cerita` is rejected.
 - `tipe` accepts `pg` / `pilihan ganda` / `isian`. Unknown values reject the row.
 - `aktif` accepts `ya`/`tidak` (`true`/`1` too). Missing column or blank cell means published.
 - `gambar` may be an image URL from the sheet, or left empty.
 - Mapel and bab that do not exist yet are **created automatically**, after the preview lists them
-  ("Mapel baru akan dibuat: IPA. Bab baru akan dibuat: IPA kelas 3 · Wujud Benda.").
+  ("Mapel baru akan dibuat: IPA. Bab baru akan dibuat: IPA kelas 3 · Wujud Benda."). The preview also
+  says how many stories will be created ("2 cerita akan dibuat dari 4 soal.").
 - Rows are validated with the same PRD rules, so invalid rows never enter the database.
 
-Re-importing the same file creates duplicates - there is no de-duplication by `id` yet, so delete the
-previous batch in the editor first if you need to redo an import.
+Re-importing the same file creates duplicates (questions and stories) - there is no de-duplication
+by `id` yet, so delete the previous batch in the editor first if you need to redo an import.
 
 ## Export questions (CSV)
 
@@ -136,10 +146,12 @@ Two ways, both produce a file the importer above reads back unchanged:
 - **Ekspor CSV** in the toolbar exports every row that matches the current mapel/kelas filter and search box.
 - Tick rows first, then **Ekspor** in the bulk bar to export only those.
 
-Columns are the Indonesian set (`mapel, kelas, bab, tipe, soal, gambar, opsi_a...opsi_d, jawaban,
-pembahasan, aktif`), separated by `;` so Excel in an Indonesian locale opens it in columns, with a
-UTF-8 BOM. Drafts are included and stay `aktif = tidak`, so an export also works as a backup before
-the migrations. `gambar` holds the storage path, not a full URL.
+Columns are the Indonesian set (`mapel, kelas, bab, cerita, urutan, tipe, soal, gambar,
+opsi_a...opsi_d, jawaban, pembahasan, aktif`), separated by `;` so Excel in an Indonesian locale
+opens it in columns, with a UTF-8 BOM. Story members carry their story text in `cerita` and their
+order in `urutan`; standalone questions leave both empty. Export then import keeps the story
+grouping and order. Drafts are included and stay `aktif = tidak`, so an export also works as a
+backup before the migrations. `gambar` holds the storage path, not a full URL.
 
 ## Structure
 
@@ -209,10 +221,6 @@ value into the same JS.
 
 Offline use (service worker), the report-a-question button, and any server-side scoring are PRD
 v1.1/v2 items and are not implemented here.
-
-Soal cerita belum ikut ekspor/impor CSV: kolom `cerita` dan `urutan` belum ada, jadi anggota cerita
-yang diekspor keluar sebagai soal lepas saat diimpor kembali. Ini dicatat juga di komentar kode
-`src/data/csv/QuestionCsv.js`.
 
 ## Free plan limits to know
 

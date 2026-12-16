@@ -1,7 +1,8 @@
 <script>
-  import { rowsToQuestions, questionsToCsv } from '$lib/data/csv/QuestionCsv.js';
+  import { rowsToQuestions, questionsToCsv, groupStoryRows } from '$lib/data/csv/QuestionCsv.js';
   import { buildTemplateCsv, TEMPLATE_FILE_NAME } from '$lib/data/csv/CsvTemplate.js';
-  import { questionRepository, taxonomyRepository } from '$lib/data/container.js';
+  import { createStory } from '$lib/domain/model/story/Story.js';
+  import { questionRepository, storyRepository, taxonomyRepository } from '$lib/data/container.js';
   import { showToast } from '../shared/feedback.svelte.js';
   import { downloadText } from '../shared/ui.js';
   import Icon from '../shared/Icon.svelte';
@@ -78,9 +79,16 @@
     try {
       const { questions, rejected } = rowsToQuestions(await file.text());
       const plan = await taxonomyRepository.plan(questions);
+      const storyGroups = groupStoryRows(questions);
 
       pendingImport = questions;
-      report = { questions, rejected, plan };
+      report = {
+        questions,
+        rejected,
+        plan,
+        storyCount: storyGroups.length,
+        storyQuestionCount: questions.filter((question) => question.storyBody).length,
+      };
     } catch (error) {
       pendingImport = [];
       report = null;
@@ -102,6 +110,19 @@
         question.chapterId = lookups.chapterIdFor(question);
       }
 
+      const groups = groupStoryRows(pendingImport);
+      for (const group of groups) {
+        const story = await storyRepository.create(
+          createStory({
+            subjectId: group.subjectId,
+            chapterId: group.chapterId,
+            grade: group.grade,
+            body: group.body,
+          })
+        );
+        for (const question of group.questions) question.storyId = story.id;
+      }
+
       await questionRepository.createMany(pendingImport);
 
       pendingImport = [];
@@ -109,7 +130,7 @@
       report = null;
       dialogEl.close();
       await onImported?.();
-      showToast(`${count} soal diimpor.`);
+      showToast(groups.length ? `${count} soal dan ${groups.length} cerita diimpor.` : `${count} soal diimpor.`);
     } catch (error) {
       importError = `Impor gagal: ${error.message}`;
     } finally {
@@ -138,8 +159,8 @@
     <div class="dialog-body">
       <div class="import-help">
         <p class="import-lead">Kolom yang dikenali</p>
-        <p class="column-list"><code>mapel, kelas, bab, tipe, soal, gambar, opsi_a, opsi_b, opsi_c, opsi_d, jawaban, pembahasan, aktif</code></p>
-        <p class="hint">Pemisah koma atau titik koma. Baris yang melanggar aturan ditolak dan disebut nomornya. Tidak ada data yang ditulis sebelum kamu menekan Impor.</p>
+        <p class="column-list"><code>mapel, kelas, bab, cerita, urutan, tipe, soal, gambar, opsi_a, opsi_b, opsi_c, opsi_d, jawaban, pembahasan, aktif</code></p>
+        <p class="hint">Pemisah koma atau titik koma. Isi <code>cerita</code> dan <code>urutan</code> untuk anggota cerita; kosongkan keduanya untuk soal lepas. Baris yang melanggar aturan ditolak dan disebut nomornya. Tidak ada data yang ditulis sebelum kamu menekan Impor.</p>
       </div>
       {#if importError}
         <p id="import-error" class="form-error" role="alert">{importError}</p>
@@ -160,6 +181,9 @@
           {/if}
           {#if report.plan?.missingChapters?.length}
             <p class="muted">{chapterPlanText(report.plan)}</p>
+          {/if}
+          {#if report.storyCount}
+            <p class="muted">{report.storyCount} cerita akan dibuat dari {report.storyQuestionCount} soal.</p>
           {/if}
           {#if report.rejected.length}
             <ul class="reject-list">
