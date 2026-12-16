@@ -7,6 +7,7 @@
   import RequireAuth from '../shared/RequireAuth.svelte';
   import Icon from '../shared/Icon.svelte';
   import QuestionList from './QuestionList.svelte';
+  import QuestionEditor from './QuestionEditor.svelte';
 
   let allQuestions = $state([]);
   let subjects = $state([]);
@@ -19,6 +20,7 @@
   let query = $state('');
 
   let selectAllBox = $state();
+  let editor = $state();
 
   const visibleQuestions = $derived(
     allQuestions.filter((question) =>
@@ -109,7 +111,9 @@
     gradeFilter = '';
   }
 
-  function openEditor() {}
+  function openEditor(question = null, mode = 'add') {
+    editor?.open(question, mode);
+  }
 
   function deleteQuestion(question) {
     deleteQuestions([question]);
@@ -253,4 +257,5 @@
       {/if}
     </section>
   </section>
+  <QuestionEditor bind:this={editor} {subjects} {chapters} onSaved={() => refresh()} />
 </RequireAuth>
