@@ -1,14 +1,13 @@
 <script>
   import { flushSync, tick } from 'svelte';
   import { createQuestion, validateQuestion, GRADES } from '$lib/domain/model/question/Question.js';
-  import { createStory, validateStory } from '$lib/domain/model/story/Story.js';
-  import { questionRepository, storyRepository, imageRepository } from '$lib/data/container.js';
+  import { questionRepository, imageRepository } from '$lib/data/container.js';
   import { showToast } from '../shared/feedback.svelte.js';
   import Icon from '../shared/Icon.svelte';
 
   const MODE_TITLES = { add: 'Tambah soal', edit: 'Edit soal', duplicate: 'Duplikat soal' };
 
-  let { subjects = [], chapters = [], stories = [], questions = [], onSaved } = $props();
+  let { subjects = [], chapters = [], onSaved } = $props();
 
   let dialogEl = $state();
   let fileInput = $state();
@@ -32,29 +31,6 @@
   );
   const hasChapterContext = $derived(Boolean(form.subject && form.grade));
   const isChoice = $derived(form.type === 'pg');
-  const selectedStory = $derived(
-    form.storyChoice !== 'none' && form.storyChoice !== 'new'
-      ? (stories.find((story) => story.id === form.storyChoice) ?? null)
-      : null
-  );
-  const storyLocked = $derived(Boolean(selectedStory));
-  const storyOptions = $derived(
-    stories.filter(
-      (story) => story.subjectId === form.subject && String(story.grade) === form.grade
-    )
-  );
-  const storySummary = $derived.by(() => {
-    const map = new Map();
-    for (const story of stories) map.set(story.id, { count: 0, maxPosition: 0 });
-    for (const question of questions) {
-      if (!question.storyId) continue;
-      const entry = map.get(question.storyId) ?? { count: 0, maxPosition: 0 };
-      entry.count += 1;
-      entry.maxPosition = Math.max(entry.maxPosition, question.storyPosition ?? 0);
-      map.set(question.storyId, entry);
-    }
-    return map;
-  });
 
   function emptyForm() {
     return {
@@ -70,9 +46,6 @@
       answer: '',
       explanation: '',
       active: false,
-      storyChoice: 'none',
-      storyBody: '',
-      storyPosition: '',
     };
   }
 
@@ -90,9 +63,6 @@
       form.answer,
       form.explanation,
       form.active,
-      form.storyChoice,
-      form.storyBody,
-      form.storyPosition,
       selectedFile?.name ?? '',
       editingImagePath,
     ]);
@@ -109,9 +79,6 @@
     if (!dialogEl) return;
 
     const source = mode === 'duplicate' ? { ...question, id: null, active: false } : question;
-    const hasStory = Boolean(source?.storyId);
-    const story = hasStory ? (stories.find((item) => item.id === source.storyId) ?? null) : null;
-    const members = hasStory ? storySummary.get(source.storyId) : null;
 
     editingId = mode === 'edit' ? question.id : null;
     editingImagePath = source?.imagePath ?? null;
@@ -131,15 +98,6 @@
       answer: source?.answer ?? '',
       explanation: source?.explanation ?? '',
       active: Boolean(source?.active),
-      storyChoice: hasStory ? source.storyId : 'none',
-      storyBody: hasStory ? (story?.body ?? source.storyBody ?? '') : '',
-      storyPosition: hasStory
-        ? String(
-            mode === 'duplicate'
-              ? (members?.maxPosition ?? 0) + 1
-              : (source.storyPosition ?? 1)
-          )
-        : '',
     };
     errors = [];
 
@@ -189,58 +147,10 @@
     selectedFile = event.currentTarget.files?.[0] ?? null;
   }
 
-  function storyLabel(story) {
-    const text = story.body.replace(/\s+/g, ' ').trim();
-    const short = text.length > 48 ? `${text.slice(0, 48)}…` : text || 'Cerita tanpa teks';
-    const count = storySummary.get(story.id)?.count ?? 1;
-    return `${short} · ${count} soal`;
-  }
-
-  function nextPositionFor(storyId) {
-    return String((storySummary.get(storyId)?.maxPosition ?? 0) + 1);
-  }
-
-  function handleStoryChoiceChange(event) {
-    const choice = event.currentTarget.value;
-    form.storyChoice = choice;
-
-    if (choice === 'none') {
-      form.storyBody = '';
-      form.storyPosition = '';
-      return;
-    }
-
-    if (choice === 'new') {
-      form.storyBody = '';
-      form.storyPosition = '1';
-      return;
-    }
-
-    const story = stories.find((item) => item.id === choice);
-    if (!story) return;
-
-    form.subject = story.subjectId ?? '';
-    form.grade = story.grade ? String(story.grade) : '';
-    form.chapter = story.chapterId ?? '';
-    form.storyBody = story.body;
-    form.storyPosition = nextPositionFor(story.id);
-  }
-
   async function submit(event) {
     event.preventDefault();
     const alsoNew = event.submitter?.id === 'save-more';
     const isEdit = editorMode === 'edit';
-    const usingStory = form.storyChoice !== 'none';
-    const storyPosition = Number(form.storyPosition);
-
-    const storyDraft = usingStory
-      ? createStory({
-          subjectId: form.subject || null,
-          chapterId: form.chapter || null,
-          grade: form.grade,
-          body: form.storyBody,
-        })
-      : null;
 
     const draft = createQuestion({
       subjectId: form.subject || null,
@@ -256,18 +166,9 @@
       explanation: form.explanation,
       imagePath: editingImagePath,
       active: form.active,
-      storyId: usingStory && form.storyChoice !== 'new' ? form.storyChoice : null,
-      storyPosition: usingStory ? storyPosition : null,
     });
 
-    const list = [];
-    if (storyDraft) {
-      list.push(...validateStory(storyDraft));
-      if (!Number.isInteger(storyPosition) || storyPosition < 1) {
-        list.push('Pertanyaan ke- harus bilangan bulat mulai 1.');
-      }
-    }
-    list.push(...validateQuestion(draft));
+    const list = validateQuestion(draft);
     if (list.length) {
       await showErrors(list);
       return;
@@ -277,14 +178,6 @@
 
     try {
       if (selectedFile) draft.imagePath = await imageRepository.upload(selectedFile);
-
-      if (usingStory && form.storyChoice === 'new') {
-        const created = await storyRepository.create(storyDraft);
-        draft.storyId = created.id;
-      } else if (usingStory && selectedStory && form.storyBody.trim() !== selectedStory.body) {
-        await storyRepository.updateBody(selectedStory.id, form.storyBody.trim());
-      }
-
       if (isEdit) await questionRepository.update(editingId, draft);
       else await questionRepository.create(draft);
 
@@ -340,7 +233,7 @@
         <div class="grid-2">
           <div class="field">
             <label for="subject">Mapel</label>
-            <select id="subject" value={form.subject} disabled={storyLocked} onchange={handleSubjectChange}>
+            <select id="subject" value={form.subject} onchange={handleSubjectChange}>
               <option value="">— Pilih mapel —</option>
               {#each subjects as subject (subject.id)}
                 <option value={subject.id}>{subject.name}</option>
@@ -349,7 +242,7 @@
           </div>
           <div class="field">
             <label for="grade">Kelas</label>
-            <select id="grade" value={form.grade} disabled={storyLocked} onchange={handleGradeChange}>
+            <select id="grade" value={form.grade} onchange={handleGradeChange}>
               <option value="">—</option>
               {#each GRADES as grade (grade)}
                 <option value={String(grade)}>Kelas {grade}</option>
@@ -361,7 +254,7 @@
             <select
               id="chapter"
               value={form.chapter}
-              disabled={!hasChapterContext || storyLocked}
+              disabled={!hasChapterContext}
               onchange={(event) => (form.chapter = event.currentTarget.value)}
             >
               <option value="">— Tanpa bab —</option>
@@ -384,51 +277,6 @@
             <input id="type" type="hidden" value={form.type} />
           </div>
         </div>
-        <p class="hint" hidden={!storyLocked}>
-          Mapel, kelas, dan bab mengikuti cerita. Pilih Tanpa cerita untuk mengubahnya.
-        </p>
-      </section>
-
-      <section class="form-section" aria-labelledby="section-story">
-        <h3 class="section-label" id="section-story">Soal cerita (opsional)</h3>
-        <div class="field">
-          <label for="story-choice">Cerita</label>
-          <select id="story-choice" value={form.storyChoice} onchange={handleStoryChoiceChange}>
-            <option value="none">Tanpa cerita</option>
-            {#each storyOptions as story (story.id)}
-              <option value={story.id}>{storyLabel(story)}</option>
-            {/each}
-            <option value="new">+ Cerita baru</option>
-          </select>
-          {#if !hasChapterContext}
-            <p class="hint">Pilih mapel dan kelas dulu untuk memilih cerita yang sudah ada.</p>
-          {:else if form.storyChoice === 'none'}
-            <p class="hint">Pilih cerita yang sudah ada atau buat cerita baru.</p>
-          {/if}
-        </div>
-
-        {#if form.storyChoice !== 'none'}
-          <div class="field">
-            <label for="editor-story-body">Teks cerita</label>
-            <textarea id="editor-story-body" rows="4" bind:value={form.storyBody}></textarea>
-            {#if selectedStory}
-              <p class="hint">Mengubah teks berlaku untuk semua pertanyaan di cerita ini.</p>
-            {/if}
-          </div>
-          <div class="field">
-            <label for="editor-story-position">Pertanyaan ke-</label>
-            <input
-              id="editor-story-position"
-              type="number"
-              min="1"
-              step="1"
-              inputmode="numeric"
-              value={form.storyPosition}
-              oninput={(event) => (form.storyPosition = event.currentTarget.value)}
-            />
-            <p class="hint">Urutan pertanyaan ini di dalam cerita.</p>
-          </div>
-        {/if}
       </section>
 
       <section class="form-section" aria-labelledby="section-question">

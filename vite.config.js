@@ -14,6 +14,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        cerita: fileURLToPath(new URL('./cerita.html', import.meta.url)),
         quiz: fileURLToPath(new URL('./quiz.html', import.meta.url)),
         taxonomy: fileURLToPath(new URL('./taxonomy.html', import.meta.url)),
       },

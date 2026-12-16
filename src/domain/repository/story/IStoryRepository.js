@@ -17,4 +17,9 @@ export class IStoryRepository {
   async updateBody(id, body) {
     throw new Error('IStoryRepository.updateBody is not implemented');
   }
+
+  /** @param {string} id @returns {Promise<void>} */
+  async remove(id) {
+    throw new Error('IStoryRepository.remove is not implemented');
+  }
 }

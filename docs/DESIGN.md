@@ -107,7 +107,8 @@ Bobot maksimal 600; tidak ada 700 ke atas.
 
 - Satu set inline SVG, viewBox 24, ukuran 18 px, stroke 1.75, `aria-hidden="true"`.
 - Ikon dirender oleh komponen `Icon.svelte` dengan prop `name`.
-- Ikon yang tersedia: `plus`, `search`, `upload`, `download`, `more`, `x`.
+- Ikon yang tersedia: `plus`, `search`, `upload`, `download`, `more`, `x`, `check`,
+  `chevron-left`, `chevron-right`, `chevron-up`, `chevron-down`.
 - Tombol dengan ikon tetap punya label teks. Tombol ikon saja wajib `aria-label` dan
   target 40 px (44 px di HP).
 - Tidak ada emoji di antarmuka.
@@ -115,11 +116,11 @@ Bobot maksimal 600; tidak ada 700 ke atas.
 ## 5. Shell
 
 ```
-Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
+Bank Soal | Kelola               Soal   Cerita   Mapel & Bab   [ Buka latihan ]   Keluar
 ```
 - Topbar sticky, tinggi 60 px, latar `--card`, garis bawah `--border`.
 - Nama produk 15/600; bagian aktif dipisah garis vertikal tipis 14/500 `--muted`.
-- Shell guru (`body.admin`): tab `Soal` / `Mapel & Bab`, garis bawah 2 px `--accent`
+- Shell guru (`body.admin`): tab `Soal` / `Cerita` / `Mapel & Bab`, garis bawah 2 px `--accent`
   untuk tab aktif (`aria-current="page"`), `Buka latihan` tombol sekunder 40 px, `Keluar`
   ghost. Navigasi disembunyikan sampai login.
 - Shell siswa (`body.student`): hanya nama produk + `Data per <tanggal>`. Lebar `main`
@@ -167,8 +168,7 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
 - Hover `--tint`; terpilih `--accent-soft` + garis kiri 3 px `--accent` + checkbox tercentang.
 - Klik mana pun di baris membuka editor.
 - Menu `···`: panel mengapung radius 14, item 40 px (44 px di HP), `Hapus` warna danger.
-- Meta anggota cerita memuat `Soal cerita · pertanyaan <n>` sebagai teks biasa di baris meta
-  13 px yang sama, bukan badge berwarna atau ikon tambahan.
+- Halaman Soal hanya memuat soal lepas; anggota cerita dikelola di halaman Cerita.
 - Baris tinggi minimum 76 px di desktop. Di HP (<= 760 px): teks dan meta mengambil baris
   sendiri, switch turun ke baris ketiga sejajar teks soal.
 
@@ -199,23 +199,43 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
   huruf opsi.
 - Status aktif memakai `.toggle-row`: judul + penjelasan di kiri, switch di kanan.
 - Footer: `Batal` kiri (`.push-left`), `Simpan & tambah lagi` sekunder, `Simpan` primer.
+- Editor ini hanya untuk soal lepas; tidak ada pilihan cerita di dalamnya.
 
-### Dialog Buat soal cerita
-- Pemicu `Buat soal cerita` ada di deretan aksi header sebagai tombol sekunder; `Tambah soal`
-  tetap satu tombol primer. Di HP kedua tombol selebar baris dengan `Tambah soal` di atas.
-- Dialog memakai `.story-dialog` (720 px, di HP layar penuh seperti editor soal) dan `#story-form`.
-  Isi berurutan: section **Cerita** (mapel, kelas, bab opsional, teks cerita), section
-  **Pertanyaan** (blok-blok + `Tambah pertanyaan`), lalu switch **Tampilkan di latihan siswa**.
-- Tiap blok pertanyaan adalah `fieldset.story-block` dengan `legend` `Pertanyaan <n>`, border
-  hairline, radius 10, padding 16 (12 di HP). Tombol `Naik`, `Turun`, `Hapus` berupa ghost
-  40 px (44 px di HP) di kanan atas blok; nonaktif pada batas urutan atau blok terakhir.
-- Field di dalam blok sama dengan editor soal: tipe memakai `.type-toggle`, lalu teks soal,
-  opsi A-D (hanya pilihan ganda), jawaban, gambar, pembahasan.
-- Galat validasi memakai ringkasan galat editor di atas isi dialog; pesan per blok berawalan
-  `Pertanyaan <n>:`. Isian tidak di-reset.
-- Bagian **Soal cerita (opsional)** di editor soal berisi select cerita, textarea teks cerita,
-  dan input angka `Pertanyaan ke-`. Saat cerita terpilih, field Klasifikasi nonaktif dan hint
-  menjelaskan alasannya; tidak ada warna merah atau kunci bergaya baru.
+### Halaman Cerita
+- Tab `Cerita` di topbar membuka `cerita.html`. Header berisi judul `Soal cerita`, hitungan
+  `N cerita`, dan tombol primer `Buat soal cerita`. Toolbar berisi cari teks/mapel/bab,
+  filter mapel, dan filter kelas.
+- Baris `.story-row` menampilkan cuplikan cerita 2 baris (15/600), meta
+  `Mapel · Kelas · Bab · N pertanyaan` atau `Belum ada pertanyaan`, switch status cerita
+  (`Aktif` / `Draf` / `Sebagian` / `Kosong`; `Kosong` nonaktif), dan menu `Edit` / `Hapus`.
+  Klik baris membuka workspace. Switch dan hapus berlaku untuk seluruh anggota cerita; hapus
+  meminta konfirmasi lalu bisa `Urungkan`.
+- Tinggi minimum 88 px di desktop; di HP (<= 760 px) meta dan status turun ke baris sendiri.
+- Loading memakai 3 baris `.skeleton-row`, kosong memakai `.empty-state` dengan aksi utama.
+
+### Workspace soal cerita
+- Dialog `.story-workspace` berukuran `min(1160px, 100vw - 48px)` x `100vh - 48px`, dipakai
+  untuk buat dan edit. Di HP (<= 620 px) menjadi layar penuh.
+- Header berisi judul, subjudul klasifikasi (mode edit), switch status cerita, dan tombol tutup.
+  Error summary ada di atas isi; footer berisi `Batal` kiri dan `Simpan` / `Simpan perubahan`
+  kanan.
+- Desktop: dua kolom, kiri `.story-workspace-story` berisi klasifikasi (field saat buat, meta
+  read-only saat edit) dan teks cerita; kanan `.story-workspace-questions` berisi daftar
+  pertanyaan accordion. Pada <= 900 px menjadi satu panel dengan tab `Cerita` / `Pertanyaan (n)`.
+- Daftar pertanyaan memakai `.story-qlist` dengan nomor `.story-qnum` 28 px. Baris tertutup
+  menampilkan ringkasan teks soal dan `Pilihan ganda · Kunci B` / `Isian · Kunci 8`; tombol
+  naik/turun 40 px (44 px di HP) memakai `aria-label`. Satu blok terbuka dalam satu waktu;
+  tombol `Tutup` menciutkan blok.
+- Blok terbuka memakai field editor yang sama: toggle tipe, teks soal, pembahasan, dan gambar
+  yang dilipat di balik `Tambah gambar` sampai dipilih. Pilihan ganda memakai
+  `.answer-options` (2 kolom desktop, 1 kolom di HP) dengan radio `Kunci` di kanan tiap opsi
+  untuk memilih jawaban benar; isian memakai input jawaban dengan hint `|`.
+- Validasi memakai `validateWorkspace`; galat ditampilkan di ringkasan atas dengan awalan
+  `Pertanyaan <n>:` dan di blok terkait. Blok pertama yang salah otomatis terbuka. Status draf
+  tetap membolehkan pertanyaan belum lengkap, tetapi blok tersimpan tidak pernah dibuang diam-diam.
+- Simpan membuat cerita lalu `createMany` anggotanya, atau memperbarui teks cerita, mengubah /
+  menambah pertanyaan, menghapus anggota yang dibuang, menomori ulang posisi `1..n`, dan
+  menyamakan status aktif semua anggota. Upload gambar dilakukan sebelum penulisan data.
 
 ### Impor CSV
 - Pemicu tunggal di header halaman membuka dialog impor (tidak ada kartu impor di halaman).
@@ -319,8 +339,9 @@ Bank Soal | Kelola               Soal   Mapel & Bab   [ Buka latihan ]   Keluar
 
 Setiap perubahan UI dicek dengan:
 - `npm run check`.
-- Render 1280 px dan 390 px untuk `index.html`, `taxonomy.html`, dan `quiz.html`.
+- Render 1280 px dan 390 px untuk `index.html`, `cerita.html`, `taxonomy.html`, dan `quiz.html`.
 - Alur: login (galat & sukses), cari/filter, toggle aktif, tambah/edit/duplikat/hapus,
   pilih massal, impor CSV (galat, pratinjau, impor), ekspor, tambah/rename/hapus mapel &
-  bab, buat soal cerita (tambah/hapus/geser blok, validasi, draf), edit cerita di editor soal,
-  serta sesi kuis dengan blok cerita, review, dan ulangi.
+  bab, buat/edit soal cerita di halaman Cerita (tambah/hapus/geser blok, kunci opsi,
+  validasi, draf, hapus + Urungkan, status cerita), serta sesi kuis dengan blok cerita,
+  review, dan ulangi.

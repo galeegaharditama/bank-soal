@@ -29,4 +29,8 @@ export class RemoteStoryDataSource extends IRemoteStoryDataSource {
     if (!updated) throw new Error('Cerita tidak ditemukan.');
     return toStoryResponse(updated);
   }
+
+  async remove(id) {
+    await this.table.remove(TABLE, { where: { id } });
+  }
 }

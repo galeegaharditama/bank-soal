@@ -17,4 +17,9 @@ export class IRemoteStoryDataSource {
   async updateBody(id, body) {
     throw new Error('IRemoteStoryDataSource.updateBody is not implemented');
   }
+
+  /** @param {string} id @returns {Promise<void>} */
+  async remove(id) {
+    throw new Error('IRemoteStoryDataSource.remove is not implemented');
+  }
 }

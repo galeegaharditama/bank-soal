@@ -6,9 +6,10 @@ lihat `docs/DESIGN.md`.
 
 ## Ringkasan
 
-Bank Soal SD adalah aplikasi web statis tiga halaman yang dibangun dengan Svelte 5 dan Vite:
+Bank Soal SD adalah aplikasi web statis empat halaman yang dibangun dengan Svelte 5 dan Vite:
 
-- `index.html` untuk editor (login, CRUD soal, impor/ekspor CSV).
+- `index.html` untuk editor soal lepas (login, CRUD soal, impor/ekspor CSV).
+- `cerita.html` untuk mengelola soal cerita (daftar cerita dan workspace buat/edit).
 - `quiz.html` untuk siswa (latihan, penilaian, pembahasan, riwayat lokal).
 - `taxonomy.html` untuk mengelola mapel dan bab.
 
@@ -20,7 +21,7 @@ Aplikasi berjalan di browser sebagai komponen Svelte. Data disimpan di Supabase
 | Bagian | Dipakai | Catatan |
 |---|---|---|
 | Bahasa | JavaScript (ES modules) + komponen Svelte 5 | Tanpa TypeScript, tanpa SSR |
-| Markup | HTML entry + komponen `.svelte` | Tiga halaman, path relatif |
+| Markup | HTML entry + komponen `.svelte` | Empat halaman, path relatif |
 | Styling | CSS biasa + custom properties | Token warna di `src/features/shared/style.css` |
 | Database | Supabase Postgres | Skema di `schema.sql`, RLS aktif |
 | Auth | Supabase Auth | Akun editor dibuat dari dashboard, pendaftaran publik dimatikan |
@@ -78,7 +79,7 @@ import SDK di `features` maupun `domain`.
 ## Struktur folder
 
 ```
-index.html, quiz.html, taxonomy.html   entry Vite
+index.html, cerita.html, quiz.html, taxonomy.html   entry Vite
 vite.config.js, svelte.config.js, jsconfig.json
 .github/workflows/deploy.yml           build + deploy Pages
 src/
@@ -158,14 +159,20 @@ src/
       Toast.svelte
       Icon.svelte
       style.css
-    manage/                       halaman editor
+    manage/                       halaman editor soal lepas
       main.js                     entry Vite, mount App
       App.svelte                  state daftar, filter, bulk, aksi
       QuestionList.svelte
       QuestionRow.svelte
       QuestionEditor.svelte
-      StoryComposer.svelte
       CsvPanel.svelte
+    stories/                      halaman soal cerita
+      main.js                     entry Vite, mount App
+      App.svelte                  state daftar cerita, filter, status, hapus
+      StoryList.svelte
+      StoryWorkspace.svelte       dialog buat/edit cerita + pertanyaan
+      storyWorkspace.js           helper murni blok, validasi, ringkasan
+      storyWorkspace.test.mjs
     quiz/                         halaman siswa
       main.js
       App.svelte                  boot, view, simpan riwayat
@@ -292,22 +299,42 @@ Detail kolom ada di `schema.sql`. Poin yang memengaruhi kode:
 
 1. `RequireAuth` memeriksa `isBackendConfigured`, lalu `authRepository.currentUser()`.
 2. Login ditangani `LoginForm`; sesi tersimpan oleh Supabase.
-3. Setelah login, `App.svelte` memuat semua soal + mapel + bab lewat `refresh`, lalu merender
-   filter, daftar, dan isi dropdown editor.
-4. `QuestionEditor.svelte` menangani dialog tambah/edit/duplikat, pilihan cerita, validasi,
-   upload gambar, dan dirty check sebelum menutup. Cerita dimuat lewat `storyRepository.list()`
-   di `App.svelte` dan diteruskan bersama daftar soal untuk default nomor urut.
-5. `StoryComposer.svelte` adalah dialog khusus **Buat soal cerita**: blok pertanyaan sebagai
-   array state, validasi per blok, upload gambar, lalu `storyRepository.create` diikuti
-   `questionRepository.createMany` dengan `storyId` dan `storyPosition` 1..N.
-6. `QuestionList.svelte` dan `QuestionRow.svelte` merender baris; semua aksi diberikan dari
-   `App.svelte`. Baris anggota cerita menandai `Soal cerita · pertanyaan <nomor>`.
-7. `CsvPanel.svelte` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan ekspor.
-   Untuk baris bercerita, preview menyebut jumlah cerita yang akan dibuat; saat impor,
-   `groupStoryRows` mengelompokkan baris, `storyRepository.create` membuat tiap cerita, lalu
-   `storyId` ditempel ke anggotanya sebelum `questionRepository.createMany`.
-8. Bulk aktif/nonaktif/hapus serta undo ada di `App.svelte` karena mengubah state halaman.
-   Undo memakai `createMany` dengan entity soal lengkap sehingga keanggotaan cerita ikut kembali.
+3. Setelah login, `App.svelte` memuat semua soal + mapel + bab lewat `refresh`, menyaring
+   daftar ke soal lepas (`!storyId`), lalu merender filter, daftar, dan isi dropdown editor.
+4. `QuestionEditor.svelte` menangani dialog tambah/edit/duplikat soal lepas, validasi,
+   upload gambar, dan dirty check sebelum menutup.
+5. `QuestionList.svelte` dan `QuestionRow.svelte` merender baris; semua aksi diberikan dari
+   `App.svelte`.
+6. `CsvPanel.svelte` menangani pratinjau impor, pembuatan mapel/bab, impor, template, dan
+   ekspor. Ekspor dari halaman Soal memakai hasil filter sebelum disaring sehingga baris cerita
+   tetap ikut dengan kolom `cerita` dan `urutan`. Untuk baris bercerita, preview menyebut
+   jumlah cerita yang akan dibuat; saat impor, `groupStoryRows` mengelompokkan baris,
+   `storyRepository.create` membuat tiap cerita, lalu `storyId` ditempel ke anggotanya
+   sebelum `questionRepository.createMany`.
+7. Bulk aktif/nonaktif/hapus serta undo ada di `App.svelte` karena mengubah state halaman.
+   Undo memakai `createMany` dengan entity soal lengkap.
+
+### Cerita (`features/stories`)
+
+1. `cerita.html` memakai `RequireAuth current="cerita"` dan `App.svelte` memuat soal, mapel,
+   bab, dan cerita lewat `refresh`. Baris daftar dibentuk dengan mengelompokkan soal per
+   `storyId`; status cerita berasal dari `storyStatus(members)` (`active`, `draft`, `mixed`,
+   `empty`).
+2. `StoryList.svelte` merender cuplikan cerita, meta, switch status cerita, dan menu
+   `Edit` / `Hapus`. Switch memanggil `questionRepository.setActive` untuk semua anggota;
+   hapus menghapus anggota lewat `removeMany`, lalu `storyRepository.remove`, dan bisa
+   dibatalkan lewat `Urungkan` dengan membuat ulang cerita dan anggotanya.
+3. `StoryWorkspace.svelte` dipakai untuk buat dan edit. State-nya `form`, `blocks` (blok
+   pertanyaan berurutan), `openKey` (satu blok terbuka), `errors`, dan `pane` untuk tab
+   mobile. Helper murni di `storyWorkspace.js` mengatur urutan blok, ringkasan kunci,
+   validasi per blok, dan pembentukan entity lewat `questionFor`.
+4. Simpan mode buat memanggil `storyRepository.create` lalu `questionRepository.createMany`
+   dengan `storyId` dan `storyPosition` 1..N. Mode edit memanggil `updateBody` bila teks
+   berubah, `update` untuk blok lama, `createMany` untuk blok baru, dan `removeMany` untuk
+   blok yang dibuang, dengan posisi dinomori ulang 1..N dan status aktif disamakan.
+5. Gambar diunggah lewat `imageRepository.upload` sebelum penulisan data. Validasi memakai
+   `validateWorkspace` sehingga draf boleh belum lengkap, kecuali cerita tetap wajib mapel,
+   kelas, teks, dan minimal satu pertanyaan berisi.
 
 ### Kuis (`features/quiz`)
 

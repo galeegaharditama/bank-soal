@@ -1,20 +1,18 @@
 <script>
   import { GRADES } from '$lib/domain/model/question/Question.js';
   import { matchesFilter } from '$lib/domain/model/question/Selection.js';
-  import { questionRepository, storyRepository, taxonomyRepository } from '$lib/data/container.js';
+  import { questionRepository, taxonomyRepository } from '$lib/data/container.js';
   import { setStatus, showToast } from '../shared/feedback.svelte.js';
   import { unique } from '../shared/ui.js';
   import RequireAuth from '../shared/RequireAuth.svelte';
   import Icon from '../shared/Icon.svelte';
   import QuestionList from './QuestionList.svelte';
   import QuestionEditor from './QuestionEditor.svelte';
-  import StoryComposer from './StoryComposer.svelte';
   import CsvPanel from './CsvPanel.svelte';
 
   let allQuestions = $state([]);
   let subjects = $state([]);
   let chapters = $state([]);
-  let stories = $state([]);
   let selected = $state([]);
   let loading = $state(true);
 
@@ -24,14 +22,15 @@
 
   let selectAllBox = $state();
   let editor = $state();
-  let storyComposer = $state();
   let csvPanel = $state();
 
-  const visibleQuestions = $derived(
+  const standaloneQuestions = $derived(allQuestions.filter((question) => !question.storyId));
+  const filteredQuestions = $derived(
     allQuestions.filter((question) =>
       matchesFilter(question, { subject: subjectFilter, grade: gradeFilter, query: query.trim() })
     )
   );
+  const visibleQuestions = $derived(filteredQuestions.filter((question) => !question.storyId));
   const selectedVisible = $derived(
     selected.filter((id) => visibleQuestions.some((question) => question.id === id))
   );
@@ -40,14 +39,14 @@
     visibleQuestions.length > 0 && visibleQuestions.every((question) => selected.includes(question.id))
   );
   const someSelected = $derived(!allSelected && selectedCount > 0);
-  const filtering = $derived(allQuestions.length > 0);
+  const filtering = $derived(standaloneQuestions.length > 0);
   const subjectNames = $derived(unique(subjects.map((subject) => subject.name).filter(Boolean)));
   const countLabel = $derived(
     loading
       ? 'Memuat soal…'
-      : visibleQuestions.length === allQuestions.length
-        ? `${allQuestions.length} soal`
-        : `${visibleQuestions.length} dari ${allQuestions.length} soal`
+      : visibleQuestions.length === standaloneQuestions.length
+        ? `${standaloneQuestions.length} soal`
+        : `${visibleQuestions.length} dari ${standaloneQuestions.length} soal`
   );
 
   $effect(() => {
@@ -65,17 +64,15 @@
     if (skeleton) loading = true;
 
     try {
-      const [questions, subjectList, chapterList, storyList] = await Promise.all([
+      const [questions, subjectList, chapterList] = await Promise.all([
         questionRepository.list(),
         taxonomyRepository.listSubjects(),
         taxonomyRepository.listChapters(),
-        storyRepository.list(),
       ]);
 
       allQuestions = questions;
       subjects = subjectList;
       chapters = chapterList;
-      stories = storyList;
       setStatus('');
 
       const names = unique(subjectList.map((subject) => subject.name).filter(Boolean));
@@ -92,7 +89,6 @@
 
   function handleSignedOut() {
     allQuestions = [];
-    stories = [];
     selected = [];
     loading = true;
   }
@@ -201,10 +197,9 @@
       </div>
       <div class="page-actions">
         <button type="button" id="import-toggle" class="secondary" onclick={() => csvPanel?.openImport()}><Icon name="upload" /> Impor CSV</button>
-        <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal yang sedang tampil" onclick={() => csvPanel?.exportCsv(visibleQuestions)}>
+        <button type="button" id="export-csv" class="secondary" title="Ekspor semua soal sesuai filter, termasuk soal cerita" onclick={() => csvPanel?.exportCsv(filteredQuestions)}>
           <Icon name="download" /> Ekspor
         </button>
-        <button type="button" id="new-story" class="secondary" onclick={() => storyComposer?.open()}><Icon name="plus" /> Buat soal cerita</button>
         <button type="button" id="new-question" class="primary" onclick={() => openEditor()}><Icon name="plus" /> Tambah soal</button>
       </div>
     </header>
@@ -277,11 +272,8 @@
     bind:this={editor}
     {subjects}
     {chapters}
-    {stories}
-    questions={allQuestions}
     onSaved={() => refresh()}
   />
-  <StoryComposer bind:this={storyComposer} {subjects} {chapters} onSaved={() => refresh()} />
   <CsvPanel
     bind:this={csvPanel}
     subjectFilter={subjectFilter}

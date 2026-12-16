@@ -20,4 +20,8 @@ export class StoryRepository extends IStoryRepository {
   async updateBody(id, body) {
     return toEntity(await this.remote.updateBody(id, body));
   }
+
+  async remove(id) {
+    return this.remote.remove(id);
+  }
 }

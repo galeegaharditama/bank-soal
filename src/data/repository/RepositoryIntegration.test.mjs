@@ -193,4 +193,17 @@ assert.equal(
   'a story edit moves latestUpdate forward'
 );
 
+// Story delete removes the row; undo can restore it with the same id.
+const removable = await storyRepository.create(
+  createStory({ subjectId: subject.id, grade: 3, body: 'Cerita sementara.' })
+);
+await storyRepository.remove(removable.id);
+assert.equal(
+  table.rows('stories').some((row) => row.id === removable.id),
+  false,
+  'remove deletes the story row'
+);
+const restoredStory = await storyRepository.create(removable);
+assert.equal(restoredStory.id, removable.id, 'undo restores the story with its id');
+
 console.log('Repository integration checks passed.');
