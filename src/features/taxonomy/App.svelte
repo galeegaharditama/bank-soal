@@ -1,10 +1,11 @@
 <script>
   import { GRADES } from '$lib/domain/model/question/Question.js';
   import { validateName } from '$lib/domain/model/taxonomy/Taxonomy.js';
-  import { taxonomyRepository } from '$lib/data/container.js';
+  import { questionRepository, taxonomyRepository } from '$lib/data/container.js';
   import { setStatus, showToast } from '../shared/feedback.svelte.js';
   import RequireAuth from '../shared/RequireAuth.svelte';
   import Icon from '../shared/Icon.svelte';
+  import TaxonomyItem from './TaxonomyItem.svelte';
 
   let subjects = $state([]);
   let chapters = $state([]);
@@ -129,6 +130,78 @@
       chapterError = error.message;
     }
   }
+
+  async function renameSubject(subject, name) {
+    const errors = validateName(name, 'Nama mapel');
+    if (errors.length) {
+      showToast(errors.join(' '), null, 'error');
+      return false;
+    }
+
+    try {
+      await taxonomyRepository.renameSubject(subject.id, name);
+      await loadAll();
+      showToast('Mapel diperbarui.');
+      return true;
+    } catch (error) {
+      showToast(error.message, null, 'error');
+      return false;
+    }
+  }
+
+  async function deleteSubject(subject, showNote) {
+    try {
+      const used = await questionRepository.count({ subjectId: subject.id });
+      if (used) {
+        showNote(`dipakai ${used} soal`);
+        return;
+      }
+
+      if (!confirm(`Hapus mapel "${subject.name}"?`)) return;
+
+      await taxonomyRepository.removeSubject(subject.id);
+      await loadAll();
+      showToast('Mapel dihapus.');
+    } catch (error) {
+      showNote(error.message, 'error');
+    }
+  }
+
+  async function renameChapter(chapter, name) {
+    const errors = validateName(name, 'Nama bab');
+    if (errors.length) {
+      showToast(errors.join(' '), null, 'error');
+      return false;
+    }
+
+    try {
+      await taxonomyRepository.renameChapter(chapter.id, name);
+      await loadChapters();
+      showToast('Bab diperbarui.');
+      return true;
+    } catch (error) {
+      showToast(error.message, null, 'error');
+      return false;
+    }
+  }
+
+  async function deleteChapter(chapter, showNote) {
+    try {
+      const used = await questionRepository.count({ chapterId: chapter.id });
+      if (used) {
+        showNote(`dipakai ${used} soal`);
+        return;
+      }
+
+      if (!confirm(`Hapus bab "${chapter.name}"?`)) return;
+
+      await taxonomyRepository.removeChapter(chapter.id);
+      await loadChapters();
+      showToast('Bab dihapus.');
+    } catch (error) {
+      showNote(error.message, 'error');
+    }
+  }
 </script>
 
 <RequireAuth current="taxonomy" onSignedIn={handleSignedIn} onSignedOut={handleSignedOut}>
@@ -174,16 +247,12 @@
             <li class="muted">Belum ada mapel. Tambah mapel pertama di atas.</li>
           {:else}
             {#each subjects as subject (subject.id)}
-              <li>
-                <span class="item-main">
-                  <span class="item-name">{subject.name}</span>
-                  <span class="item-note" hidden></span>
-                </span>
-                <span class="row item-actions">
-                  <button type="button" class="ghost" aria-label={`Ganti nama mapel: ${subject.name}`}>Ganti nama</button>
-                  <button type="button" class="ghost danger" aria-label={`Hapus mapel: ${subject.name}`}>Hapus</button>
-                </span>
-              </li>
+              <TaxonomyItem
+                name={subject.name}
+                context="mapel"
+                onRename={(name) => renameSubject(subject, name)}
+                onDelete={(showNote) => deleteSubject(subject, showNote)}
+              />
             {/each}
           {/if}
         </ul>
@@ -239,16 +308,12 @@
             <li class="muted">Belum ada bab untuk pilihan ini.</li>
           {:else}
             {#each chapters as chapter (chapter.id)}
-              <li>
-                <span class="item-main">
-                  <span class="item-name">{chapter.name}</span>
-                  <span class="item-note" hidden></span>
-                </span>
-                <span class="row item-actions">
-                  <button type="button" class="ghost" aria-label={`Ganti nama bab: ${chapter.name}`}>Ganti nama</button>
-                  <button type="button" class="ghost danger" aria-label={`Hapus bab: ${chapter.name}`}>Hapus</button>
-                </span>
-              </li>
+              <TaxonomyItem
+                name={chapter.name}
+                context="bab"
+                onRename={(name) => renameChapter(chapter, name)}
+                onDelete={(showNote) => deleteChapter(chapter, showNote)}
+              />
             {/each}
           {/if}
         </ul>
